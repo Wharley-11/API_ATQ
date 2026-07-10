@@ -1,3 +1,5 @@
+Para iniciar: uvicorn app.main:app --reload
+
 Banco de Dados: 
 Módulo 1: Site
 |- Usuários -> id; nome; email; senha_hash; role;
@@ -12,7 +14,7 @@ Módulo 3: Automação
 |- Automacoes_config: id; usuario_id; tipo ('sheets_para_docs'); google_sheet_id; status;
 |- Historico_execucao: id; automacao_id; status; linhas_processadas; mensagem_erro; executado_em
 
-meu_projeto_api/
+atq_api/
 │
 ├── app/
 │   ├── main.py              # ponto de entrada da API
