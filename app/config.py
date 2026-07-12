@@ -10,16 +10,9 @@ class Settings(BaseSettings):
     supabase_key: str
 
     # Configuração para carregar automaticamente do .env
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 # Instância global de configuração
 settings = Settings()
 
 supabase: Client = create_client(settings.supabase_url, settings.supabase_key)
-
-"""
-Para usar as configurações no projeto, necessita:
-from config import settings
-
-
-"""

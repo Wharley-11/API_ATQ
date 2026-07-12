@@ -1,13 +1,18 @@
 from fastapi import FastAPI
 from supabase import create_client, Client
 from app.config import settings
+from app.routes import auth
 
-app = FastAPI()
+app = FastAPI(
+    title="ATQ API",
+    description="API ATQ Automation",
+    version="0.0.1-alpha"
+)
 
-supabase: Client = create_client(settings.supabase_url, settings.supabase_key)
+app.include_router(auth.router)
 
 @app.get("/")
 async def root():
-    return {"LOBAO ESTÁ ON E FALA": "ATQ A MELHOR"}
+    return {"status": "API online"}
 
 
