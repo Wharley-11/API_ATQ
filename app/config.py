@@ -14,5 +14,6 @@ class Settings(BaseSettings):
 
 # Instância global de configuração
 settings = Settings()
-
-supabase: Client = create_client(settings.supabase_url, settings.supabase_key)
+url = settings.supabase_url.split("/auth")[0]
+print(url, settings.supabase_key, settings.secret_key)
+supabase: Client = create_client(url, settings.supabase_key)
