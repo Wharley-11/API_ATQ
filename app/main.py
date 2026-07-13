@@ -11,6 +11,10 @@ app = FastAPI(
 
 app.include_router(auth.router)
 
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
+
 @app.get("/")
 async def root():
     return {"status": "API online"}
