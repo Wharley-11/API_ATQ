@@ -7,9 +7,10 @@ class Settings(BaseSettings):
     debug: bool = False
     supabase_url: str
     supabase_key: str
+    json_google_key_sheets: str
 
     # Configuração para carregar automaticamente do .env
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 # Instância global de configuração
 settings = Settings()
