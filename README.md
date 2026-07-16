@@ -26,7 +26,7 @@ atq_api/
 │   │   ├── forum.py         # Rotas de posts dos admins
 │   │   ├── forms.py
 │   │   └── docs.py
-│   ├── services/            # lógica de integração com Google APIs
+│   ├── services/            # lógica de integração com Google APIs; Funcionalidades
 │   │   ├── google_sheets.py
 │   │   ├── google_forms.py
 │   │   └── google_docs.py

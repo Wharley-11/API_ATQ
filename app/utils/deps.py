@@ -53,11 +53,11 @@ def authentication(current_user = Depends(get_current_user)):
     creds = Credentials.from_service_account_info(settings.json_google_key_sheets, scopes=scopes)
     
     # Salvar o log no supabase para manter registros
-    date = str(datetime.now())
+    
     google_auth_log = {
         "id":user_id,
-        "date":date
+        "date":datetime.now().isoformat()
     }
     supabase.table("google-auth-log").insert(google_auth_log).execute()
     
-    return creds
+    return (creds, user_id)
