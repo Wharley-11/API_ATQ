@@ -1,7 +1,8 @@
-from utils.deps import authentication
-from services.sheets import sheets_pdf
-from fastapi import FastAPI, APIRouter, HTTPException, status, UploadFile, File, Form
+from app.utils.deps import authentication
+from app.services.sheets import sheets_pdf
+from fastapi import FastAPI, APIRouter, HTTPException, status, UploadFile, File, Form, Depends
 from pydantic import BaseModel
+from app.utils import deps
 from app.config import supabase
 
 # "class select_fuction(BaseModel)" servirá para direcionar a qual função o usuário irá usar em /services/sheets/...; Quais informações esperar?
@@ -31,8 +32,8 @@ class pdf_upload:
 router = APIRouter(prefix="/sheets", tags=["Sheets-Fuctions"])
 
 @router.post("/s_pdf_f", status_code=status.HTTP_201_CREATED) #sheets_pdf_fuction
-async def PDFfuction(fuctionPDF: pdf_upload = FastAPI.depends()):
-    result = sheets_pdf.init(fuctionPDF.name_page, fuctionPDF.sheet_id, fuctionPDF.N_colum_p, fuctionPDF.N_colum_n, fuctionPDF.V_colum_p, fuctionPDF.V_colum_n, fuctionPDF.Linha_p, fuctionPDF.Linha_n, fuctionPDF.file_pdf)
+async def PDFfuction(fuctionPDF: pdf_upload = Depends(), current_user = Depends(deps.get_current_user)):
+    result = await sheets_pdf.init(fuctionPDF.name_page, fuctionPDF.sheet_id, fuctionPDF.N_colum_p, fuctionPDF.N_colum_n, fuctionPDF.V_colum_p, fuctionPDF.V_colum_n, fuctionPDF.Linha_p, fuctionPDF.Linha_n, fuctionPDF.file_pdf, current_user)
         # UploadFile -> Recebe e envia arquivos; Class pdf_upload empacota 
         # todos os dados necessário para a função, assim acessá-los fica mais 
         # organizado. :)

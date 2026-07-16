@@ -1,6 +1,6 @@
-from utils.deps import authentication
+from app.utils.deps import authentication
 from fastapi import APIRouter, HTTPException, status, UploadFile
-from app.config import supabase
+from app.config import supabase_admin
 from PyPDF2 import PdfReader
 from datetime import datetime
 import gspread
@@ -9,8 +9,8 @@ import io
 
 ano_atual = datetime.now().year
 
-def sheets_validation():
-    creds, user_id = authentication()
+def sheets_validation(current_user):
+    creds, user_id = authentication(current_user)
     return (creds, user_id)
 
 def user_sheets(sheet, name_page):
@@ -144,8 +144,10 @@ def writing_sheet(worksheet, dd_name_extrated_p, dd_value_extrated_p, dd_name_ex
         final = True
         return final
 
-async def init(name_page, sheet_id, N_colum_p, N_colum_n, V_colum_p, V_colum_n, Linha_p, Linha_n, file_pdf: UploadFile):
-    creds, user_id = sheets_validation()
+async def init(name_page, sheet_id, N_colum_p, N_colum_n, V_colum_p, V_colum_n, Linha_p, Linha_n, file_pdf: UploadFile, current_user):
+    print("Tudo está funcionando!")
+
+    creds, user_id = sheets_validation(current_user)
     client = gspread.authorize(creds)
 
     try:
@@ -171,11 +173,11 @@ async def init(name_page, sheet_id, N_colum_p, N_colum_n, V_colum_p, V_colum_n, 
     final = writing_sheet(worksheet, dd_name_extrated_p, dd_value_extrated_p, dd_name_extrated_n, dd_value_extrated_n, ind_name_p, ind_name_n, ind_value_p, ind_value_n, N_colum_p, Linha_p, V_colum_p, N_colum_n, Linha_n, V_colum_n)
     
     google_sheets_acess = {
-        "id":user_id,
-        "date":datetime.now().isoformat()
+        "user_id":user_id,
+        "data":datetime.now().isoformat()
     }
     
-    supabase.table("google-sheets-acess").insert(google_sheets_acess).execute()
+    supabase_admin.table("google-sheets-acess").insert(google_sheets_acess).execute()
     return final
 
 

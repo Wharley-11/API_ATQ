@@ -1,11 +1,12 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from google.oauth2.service_account import Credentials
-from app.config import supabase
-from app.config import Settings
+from postgrest.exceptions import APIError
+from app.config import supabase, supabase_admin
+from app.config import settings
 from datetime import datetime
+import google.auth
 
-settings = Settings
 
 security = HTTPBearer()
 
@@ -21,6 +22,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     token = credentials.credentials
     try:
         # O próprio SDK do Supabase valida o JWT localmente ou batendo na API deles
+        supabase.postgrest.auth(token)
         user_response = supabase.auth.get_user(token)
         return user_response.user
     except Exception:
@@ -32,16 +34,17 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     
 # Para proteger rotas, você pode usar o Depends(get_current_user) nos endpoints que requerem autenticação.
 
-def authentication(current_user = Depends(get_current_user)):
+def authentication(current_user):
     user_id = current_user.id
-    response = supabase.table("profiles").select("perk").eq("id", user_id).single().execute()
-    
-    if not response.data:
+
+    try:
+        response = supabase.table("profiles").select("perk").eq("id", user_id).single().execute()
+    except APIError as e:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Perfil de usuário não encontrado"
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Perfil de usuário não encontrado no banco de dados."
         )
-    
+        
     user_perk = response.data["perk"]
 
     if user_perk < 2:
@@ -50,14 +53,14 @@ def authentication(current_user = Depends(get_current_user)):
             detail="ACESSO NEGADO: Usuário não contém os privilégios requeridos"
         )
     
-    creds = Credentials.from_service_account_info(settings.json_google_key_sheets, scopes=scopes)
+    creds, project =  google.auth.default(scopes=scopes)
     
     # Salvar o log no supabase para manter registros
     
     google_auth_log = {
-        "id":user_id,
-        "date":datetime.now().isoformat()
+        "user_id":user_id,
+        "data":datetime.now().isoformat()
     }
-    supabase.table("google-auth-log").insert(google_auth_log).execute()
+    supabase_admin.table("google-auth-log").insert(google_auth_log).execute()
     
     return (creds, user_id)
