@@ -1,0 +1,10 @@
+@charset "UTF-8";
+body {
+    background-color: #FFFBDB;
+    color:black;
+}
+
+h1, h2 {
+    text-align: center;
+    font-family: Arial, sans-serif;
+}

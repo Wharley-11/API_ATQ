@@ -1,5 +1,4 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-import json
 from supabase import create_client, Client
 import os
 
@@ -10,7 +9,6 @@ class Settings(BaseSettings):
     debug: bool = False
     supabase_key: str
     supabase_secret_key: str
-    json_google_key_sheets: str
 
     # Configuração para carregar automaticamente do .env
     model_config = SettingsConfigDict(env_file=env, env_file_encoding="utf-8")
