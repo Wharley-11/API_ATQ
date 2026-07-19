@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
-from app.config import supabase
-from app.models.auth import UserRegisterSchema, UserLoginSchema
+from app.config import supabase, supabase_admin
+from app.schemas.auth import UserRegisterSchema, UserLoginSchema
+from postgrest.exceptions import APIError 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -12,11 +13,30 @@ def register(user_data: UserRegisterSchema):
             "email": user_data.email,
             "password": user_data.password,
         })
-        return {"message": "Usuário registrado com sucesso!", "user": response.user}
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, 
             detail=f"Erro ao cadastrar usuário: {str(e)}"
+        )
+    
+    update_profile = {
+        "name":user_data.name,
+        "username":user_data.username,
+        "curso":user_data.curso,
+        "birthday":user_data.birthday.isoformat() if user_data.birthday else None
+    }
+
+    try:
+        response = supabase_admin.table("profiles").update(update_profile).eq("id", user_data).execute()
+        return {"message": "Usuário registrado com sucesso!", "user": response.user}
+    except APIError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, 
+            detail="Erro no banco de dado: {e}")
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, 
+            detail="Usuário não encontrado."
         )
 
 @router.post("/login")

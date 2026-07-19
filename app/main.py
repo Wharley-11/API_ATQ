@@ -1,9 +1,8 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from app.config import settings, templates
+from app.routes import auth, sheets, profile
 from fastapi.staticfiles import StaticFiles
-from app.config import settings
-from app.routes import auth, sheets
 
 
 app = FastAPI(
@@ -12,11 +11,11 @@ app = FastAPI(
     version="0.0.1-alpha"
 )
 
-templates = Jinja2Templates(directory="app/templates/html")
 app.mount("/static", StaticFiles(directory="app/templates/static"), name="static")
 
 app.include_router(auth.router)
 app.include_router(sheets.router)
+app.include_router(profile.router)
 
 from dotenv import load_dotenv
 

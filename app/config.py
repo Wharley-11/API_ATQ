@@ -1,8 +1,11 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from supabase import create_client, Client
+from fastapi.templating import Jinja2Templates
 import os
 
 env = os.path.abspath(".env")
+
+templates = Jinja2Templates(directory="app/templates/html")
 
 class Settings(BaseSettings):
     database_url: str

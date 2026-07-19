@@ -10,7 +10,8 @@ import io
 ano_atual = datetime.now().year
 
 def sheets_validation(current_user):
-    creds, user_id = authentication(current_user)
+    fuction = "google sheets"
+    creds, user_id = authentication(current_user, fuction)
     return (creds, user_id)
 
 def user_sheets(sheet, name_page):
