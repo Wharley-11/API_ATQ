@@ -1,5 +1,5 @@
 from fastapi import Request, APIRouter, status, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse #return HTMX/HTML
 from postgrest.exceptions import APIError   
 from app.utils import deps
 from app.config import supabase_admin, supabase
@@ -27,7 +27,7 @@ def update_perfil (ProfileContainer: Profile_Content = Depends(), current_user =
             status_code=status.HTTP_404_NOT_FOUND, 
             detail="Usuário não encontrado."
         )
-    return HTMLResponse(content="<div class='alert-success'>Perfil atualizado com sucesso!</div>")
+    return {"HTML-CODE": "Usuário atualizado!"}
 
 @router.get("/user_profile", status_code=status.HTTP_201_CREATED)
 def user_profile (request: Request, current_user = Depends(deps.get_current_user)):
@@ -43,4 +43,4 @@ def user_profile (request: Request, current_user = Depends(deps.get_current_user
             status_code=status.HTTP_404_NOT_FOUND, 
             detail="Usuário não encontrado."
         )
-    return templates.TemplateResponse(request=request, name="perfil.html", context={"user": current_user})
+    return {"HTML-CODE": "Página usuário ref<html>"}
