@@ -1,7 +1,8 @@
 from fastapi import Form
+from pydantic import BaseModel
 from datetime import date
 
-class Profile_Content:
+class Profile_Content(BaseModel):
     def __init__(self, name: str = Form(...), 
                  username: str = Form(...),
                  curso: str = Form(...),

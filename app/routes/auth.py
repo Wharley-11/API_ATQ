@@ -32,7 +32,7 @@ def register(user_data: UserRegisterSchema):
     except APIError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Erro no banco de dado: {e}")
+            detail=f"Erro no banco de dado: {e}")
     if not response.data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, 

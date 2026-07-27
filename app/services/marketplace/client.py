@@ -1,0 +1,67 @@
+from app.config import supabase, supabase_admin
+from postgrest.exceptions import APIError
+from fastapi import HTTPException, status
+
+def get_product(page, limit, category):
+    # Offset p/ paginação
+    start = (page - 1)*limit
+    end = start + limit - 1
+
+    # Consulta supabase
+    query = supabase.table("product").select("*")
+
+    # Filtro
+    if category:
+        query = query.eq("category", category)
+
+    # Ordenar pelo mais recente e aplica faixa de registros (range)
+    response = query.order("created_at", desc=True).range(start, end).execute()
+
+    if response.data is None:
+        raise HTTPException(status_code=500, detail="Erro ao buscar produtos")
+
+    return(response.data)
+
+def product_id(id):
+    # Pegar a lista de informações de "product" em um id fornecido pela rota
+    product = supabase.table("product").select("*").eq("id", id).execute()
+
+    try:
+        response = supabase_admin.table("product").select(product).eq("id", id).execute()
+    except APIError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, 
+            detail=f"Erro no banco de dado: {e}")
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, 
+           detail="Usuário não encontrado."
+        )
+    return(product.data)
+
+def cart(current_user):
+    data_cart = (
+        supabase.table("cart").select("id, product(id, name, price, image_url), amount").eq("user_id", current_user).execute()
+    )
+
+    if data_cart.data is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Erro ao buscar itens do carrinho."
+        )
+
+    return(data_cart.data)
+
+def additem_cart(id, current_user):
+    #supabase select item
+    #supabase add item in cart
+    return()
+
+def shipping():
+    #fazer a integração com uma API de cálculo de fretes
+    return()
+
+def cupom(cod):
+    #supabase procura na coluna cupom, por "cod", retorna True or False
+    return() #retorna result
+

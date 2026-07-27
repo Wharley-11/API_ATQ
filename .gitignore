@@ -51,3 +51,4 @@ Desktop.ini
 # Banco de dados local
 *.sqlite3
 *.db
+supabase/

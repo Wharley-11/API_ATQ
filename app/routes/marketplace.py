@@ -1,26 +1,33 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, status, HTTPException, Query, Depends
+from app.utils import deps
+from app.services.marketplace import client
+from app.schemas.marketplace import Product_Content, Cart_Content
+from typing import List, Optional
 
 router = APIRouter(prefix="/marketplace", tags=["Marketplace"])
 
 #/products exibe uma paginação catálogo geral.
-@router.get("/products", status_code=status.HTTP_200_OK)
-def products():
-    ...
+@router.get("/products", response_model=List[Product_Content], status_code=status.HTTP_200_OK)
+def get_product_feed(page: int = Query(1, ge=1, description="Número de página"),
+                     limit: int = Query(10, ge=1, le=50, description="Itens por página"),
+                     category: Optional[str] = Query(None, description="Filtar por categoria")):
+    return client.get_product(page, limit, category)
 
 #/product/{id} exibe de um produto especifico (id)
 @router.get("/product/{id}", status_code=status.HTTP_200_OK)
-def products():
-    ...
+def product(id):
+    return client.product_id(id)
 
 #/cart visualiza o carrinho atual
-@router.get("/cart", status_code=status.HTTP_200_OK)
-def cart():
-    ...
+@router.get("/cart", response_model=List[Cart_Content], status_code=status.HTTP_200_OK)
+def cart(current_user = Depends(deps.get_current_user)):
+    return client.cart(current_user)
 
 #/cart/items adiciona ou altera os itens no carrinho
-@router.post("/cart/items", status_code=status.HTTP_200_OK)
-def cart():
-    ...
+@router.post("/cart/items/{id}", status_code=status.HTTP_200_OK)
+def addcart(current_user = Depends(deps.get_current_user)):
+    result_cart = client.additem_cart(id, current_user)
+    return()
 
 #/cart/shipping calcula frete para um CEP
 @router.get("cart/shipping", status_code=status.HTTP_200_OK)
@@ -28,8 +35,8 @@ def shipping():
     ...
 
 #/cart/cupom página específica para cupons quando aplicavel
-@router.get("/cart/cupom", status_code=status.HTTP_200_OK)
-def cupom():
+@router.get("/cart/cupom/{cod}", status_code=status.HTTP_200_OK)
+def cupom(cod):
     ...
 
 #/checkout cria o pedido final e processa pagamento
@@ -58,7 +65,7 @@ def orders_return():
 
 #/seller/products GET lista os produtos que estão em venda do lado vendedor
 @router.get("/seller/products", status_code=status.HTTP_200_OK)
-def seller_onboard():
+def seller_list():
     ...
 
 #/seller/products POST cria um novo produto para o catálogo
