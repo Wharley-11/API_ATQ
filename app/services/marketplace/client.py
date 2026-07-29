@@ -2,8 +2,9 @@ from app.config import supabase, supabase_admin
 from postgrest.exceptions import APIError
 from fastapi import HTTPException, status
 
+# Modelo que penso usar de feed:
 def get_product(page, limit, category):
-    # Offset p/ paginação
+     # Offset p/ paginação
     start = (page - 1)*limit
     end = start + limit - 1
 
@@ -40,8 +41,9 @@ def product_id(id):
     return(product.data)
 
 def cart(current_user):
+    user_id = current_user.id
     data_cart = (
-        supabase.table("cart").select("id, product(id, name, price, image_url), amount").eq("user_id", current_user).execute()
+        supabase.table("cart").select("id, product(id, name, price, image_url), amount").eq("user_id", user_id).execute()
     )
 
     if data_cart.data is None:
@@ -53,9 +55,35 @@ def cart(current_user):
     return(data_cart.data)
 
 def additem_cart(id, current_user):
-    #supabase select item
-    #supabase add item in cart
-    return()
+    user_id = current_user.id
+
+    try:
+        user = supabase.table("profiles").select("role").eq("id", user_id).single().execute()
+    except APIError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Perfil de usuário não encontrado no banco de dados. {e}"
+        )
+
+    role = user.data["role"]
+
+    if role < 2:
+        raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="ACESSO NEGADO: Usuário não contém os privilégios requeridos"
+            )
+
+    try:
+        product = supabase.table("product").select("*").eq("id", id).execute()
+        supabase.table("cart").insert(product).eq("user_id", user_id).execute()
+        sucess = True
+    except APIError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Error: {e}"
+        )    
+
+    return(sucess)
 
 def shipping():
     #fazer a integração com uma API de cálculo de fretes

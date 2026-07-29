@@ -26,8 +26,7 @@ def cart(current_user = Depends(deps.get_current_user)):
 #/cart/items adiciona ou altera os itens no carrinho
 @router.post("/cart/items/{id}", status_code=status.HTTP_200_OK)
 def addcart(current_user = Depends(deps.get_current_user)):
-    result_cart = client.additem_cart(id, current_user)
-    return()
+    return client.additem_cart(id, current_user)
 
 #/cart/shipping calcula frete para um CEP
 @router.get("cart/shipping", status_code=status.HTTP_200_OK)
