@@ -86,7 +86,8 @@ def additem_cart(id, current_user):
     return(sucess)
 
 def shipping():
-    #fazer a integração com uma API de cálculo de fretes
+    # Fazer a integração com uma API de cálculo de fretes
+    # Correios: https://www.correios.com.br/atendimento/developers/manuais/correioswebservice#title-3
     return()
 
 def cupom(cod):
