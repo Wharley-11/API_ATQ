@@ -1,0 +1,167 @@
+/* ── Tokens ──────────────────────────────────────────────────────────
+   Keep these in sync with the values passed as JS options in main.js —
+   colors that end up inside a <canvas> or SVG filter (TextMorph,
+   Typewriter, MeshText) can't resolve CSS custom properties, so those
+   call sites use the literal hex values below directly. */
+:root {
+    --bg: #09090b;
+    --bg-elevated: #101013;
+    --hairline: #1f1f23;
+    --ink: #f4f4f5;
+    --muted: #8b8b93;
+    --accent: #6d5efc;
+    --accent-2: #f2b545;
+
+    --font-sans: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Background texture ──────────────────────────────────────────────
+   A fine dot-grid (network/API-graph and night-sky both read into it)
+   plus a soft glow behind the hero title. Kept dim on purpose. */
+.bg-dot-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(var(--hairline) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.3;
+}
+
+.bg-hero-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        55% 45% at 50% 38%,
+        rgba(109, 94, 252, 0.18),
+        transparent 70%
+    );
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────── */
+#cabecalho {
+    position: relative;
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6rem 1.5rem 4rem;
+}
+
+#interface {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.eyebrow {
+    margin-bottom: 1.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.35em;
+    color: var(--muted);
+}
+
+#hero-title {
+    position: relative;
+    width: 100%;
+    max-width: 64rem;
+    height: 38vh;
+}
+
+.subheader {
+    margin-top: 1rem;
+    max-width: 36rem;
+    font-size: 1rem;
+    color: var(--muted);
+}
+
+#feature-typer {
+    margin-top: 2rem;
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes atq-cursor-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+
+.scroll-cue {
+    position: absolute;
+    bottom: 2rem;
+    color: var(--muted);
+    animation: atq-chevron-bounce 1.8s ease-in-out infinite;
+}
+
+@keyframes atq-chevron-bounce {
+    0%, 100% { transform: translateY(0); opacity: 0.45; }
+    50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* ── Footer tease ─────────────────────────────────────────────────── */
+#rodape {
+    position: relative;
+    border-top: 1px solid var(--hairline);
+    background: var(--bg-elevated);
+    padding: 6rem 1.5rem;
+    text-align: center;
+}
+
+#rodape .eyebrow {
+    margin-bottom: 0;
+}
+
+#alcateia-signature {
+    margin: 1rem auto 0;
+    width: 100%;
+    max-width: 36rem;
+    height: 100px;
+}
+
+.signature-hint {
+    margin-top: 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    opacity: 0.7;
+}
+
+@media (min-width: 640px) {
+    #hero-title { height: 44vh; }
+    #alcateia-signature { height: 140px; }
+}
+
+@media (min-width: 1024px) {
+    #hero-title { height: 50vh; }
+    #alcateia-signature { height: 180px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-cue {
+        animation: none;
+    }
+}

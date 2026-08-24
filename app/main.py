@@ -31,7 +31,7 @@ from app.utils.security import limiter
 app = FastAPI(
     title="ATQ API",
     description="API ATQ Automation and Comunication",
-    version="0.0.1-alpha",
+    version="1.0.1-alpha",
     lifespan=lifespan,
 )
 
@@ -58,7 +58,7 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-app.mount("/static", StaticFiles(directory="app/templates/static"), name="static")
+app.mount("/static", StaticFiles(directory="app/templates/html/static"), name="static")
 
 app.include_router(auth.router)
 app.include_router(sheets.router)

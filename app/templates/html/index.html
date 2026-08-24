@@ -5,17 +5,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ATQ API</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="static/css/style.css">
 </head>
 
 <body>
     <header id="cabecalho">
+        <div class="bg-dot-grid" aria-hidden="true"></div>
+        <div class="bg-hero-glow" aria-hidden="true"></div>
+
         <div id="interface">
+            <span class="eyebrow">ATQ // API</span>
+
             <hgroup>
-                <h1>ATQ API</h1>
-                <h2>Bem vindo!</h2>
+                <h1 id="hero-title" aria-label="ATQ API"></h1>
+                <h2 class="subheader">A comunicação entre estudante e tecnologia na palma da mão</h2>
             </hgroup>
+
+            <div id="feature-typer"></div>
+        </div>
+
+        <div class="scroll-cue" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M4 7l6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
         </div>
     </header>
+
+    <section id="rodape">
+        <span class="eyebrow">Em breve o aplicativo oficial da ATQ</span>
+        <div id="alcateia-signature" role="img" aria-label="Alcateia."></div>
+        <p class="signature-hint">passe o cursor sobre o texto ;)</p>
+    </section>
+
+    <script type="module" src="static/js/main.js"></script>
 </body>
+
 </html>
