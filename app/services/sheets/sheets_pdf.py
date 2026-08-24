@@ -1,6 +1,6 @@
-from app.utils.deps import authentication
+from app.utils.deps import get_current_user
 from fastapi import APIRouter, HTTPException, status, UploadFile
-from app.config import supabase_admin
+#from app.config import supabase_admin
 from PyPDF2 import PdfReader
 from datetime import datetime
 import gspread
@@ -11,7 +11,7 @@ ano_atual = datetime.now().year
 
 def sheets_validation(current_user):
     fuction = "google sheets"
-    creds, user_id = authentication(current_user, fuction)
+    creds, user_id = get_current_user(current_user, fuction)
     return (creds, user_id)
 
 def user_sheets(sheet, name_page):
@@ -178,7 +178,7 @@ async def init(name_page, sheet_id, N_colum_p, N_colum_n, V_colum_p, V_colum_n, 
         "data":datetime.now().isoformat()
     }
     
-    supabase_admin.table("google-sheets-acess").insert(google_sheets_acess).execute()
+    #supabase_admin.table("google-sheets-acess").insert(google_sheets_acess).execute()
     return final
 
 

@@ -1,72 +1,74 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from google.oauth2.service_account import Credentials
-from postgrest.exceptions import APIError
-from app.config import supabase, supabase_admin
-from app.config import settings
-from datetime import datetime
-import google.auth
+"""
+app/utils/deps.py -- Dependencias de autenticacao e autorizacao (FastAPI Depends).
+
+Convencao de papel (coluna `role` em `profiles`, inteiro):
+    1 = cliente comum (padrao)
+    2 = vendedor (seller) -- pode gerenciar produtos e ver pedidos proprios
+    3 = administrador -- alem de tudo do vendedor, pode alterar status de
+        qualquer pedido e acessar operacoes administrativas
+
+Cada dependencia abaixo devolve um `AuthenticatedUser` (ver security.py) ou
+lanca 401/403. Como o FastAPI cacheia o resultado de uma dependencia por
+requisicao, usar `get_current_user` varias vezes na mesma rota nao repete
+a validacao nem a consulta ao banco.
+"""
+
+from __future__ import annotations
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import AsyncClient
+
+from app.config import get_db
+from app.utils.security import AuthenticatedUser, resolve_authenticated_user
+
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 
-security = HTTPBearer()
-
-scopes = [
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
-    "https://www.googleapis.com/auth/documents",
-    "https://www.googleapis.com/auth/forms.body",
-    "https://www.googleapis.com/auth/forms.responses.readonly"
-]
-
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    token = credentials.credentials
-    try:
-        # O próprio SDK do Supabase valida o JWT localmente ou batendo na API deles
-        supabase.postgrest.auth(token)
-        user_response = supabase.auth.get_user(token)
-        return user_response.user.id
-    except Exception as e:
-        print(f"Erro real no get_current_user: {str(e)}")
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: AsyncClient = Depends(get_db),
+) -> AuthenticatedUser:
+    if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido ou expirado.",
+            detail="Autenticacao necessaria.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-# Para proteger rotas, você pode usar o Depends(get_current_user) nos endpoints que requerem autenticação.
+    return await resolve_authenticated_user(credentials.credentials, db)
 
-def authentication(current_user, fuction):
-    user_id = current_user.id
 
+async def get_current_user_optional(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: AsyncClient = Depends(get_db),
+) -> AuthenticatedUser | None:
+    """Para rotas publicas que mudam de comportamento se o usuario estiver logado."""
+    if credentials is None:
+        return None
     try:
-        response = supabase.table("profiles").select("role").eq("id", user_id).single().execute()
-    except APIError as e:
-        raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Perfil de usuário não encontrado no banco de dados."
-        )
-        
-    user_role = response.data["role"]
+        return await resolve_authenticated_user(credentials.credentials, db)
+    except HTTPException:
+        return None
 
-    if user_role < 2:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="ACESSO NEGADO: Usuário não contém os privilégios requeridos"
-        )
-    
-    try:
-        creds, project =  google.auth.default(scopes=scopes)
-        status = "Success"
-    except google.auth.exceptions:
-        status = "Fail"
-    
-    # Salvar o log no supabase para manter registros
-    
-    google_auth_log = {
-        "user_id":user_id,
-        "status":status,
-        "fuction":fuction
-    }
-    supabase_admin.table("google-auth-log").insert(google_auth_log).execute()
-    
-    return (creds, user_id)
+
+def require_role(minimum_role: int):
+    """
+    Fabrica de dependencia: `Depends(require_role(2))` exige papel >= 2
+    (vendedor ou superior). Centraliza a checagem de autorizacao em vez de
+    repetir `if role < 2: raise ...` em cada rota (como no codigo original).
+    """
+
+    async def _dependency(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+        if user.role < minimum_role:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Voce nao tem permissao para acessar este recurso.",
+            )
+        return user
+
+    return _dependency
+
+
+# Atalhos usados nas rotas -- ver convencao de papel no topo do arquivo.
+require_seller = require_role(2)
+require_admin = require_role(3)

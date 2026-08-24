@@ -1,46 +1,62 @@
-from fastapi import Request, APIRouter, status, Depends, HTTPException
-from fastapi.responses import HTMLResponse #return HTMX/HTML
-from postgrest.exceptions import APIError   
-from app.utils import deps
-from app.config import supabase_admin, supabase
-from app.main import templates
-from app.schemas.profile import Profile_Content
+"""
+app/routes/profile.py -- Perfil do usuario logado.
 
-router = APIRouter(prefix="/profile", tags=["User-Profile"])
+O arquivo original importava `templates` de `app.main` (import circular:
+main.py importa este modulo, e este modulo importava de volta de
+main.py) e retornava trechos de HTML soltos -- resquicio de uma versao
+que talvez tenha servido paginas server-side. Como esta API alimenta o
+app Flet (que consome JSON), as rotas abaixo sao JSON puro. Se no futuro
+voce quiser paginas HTML server-side (ex.: um painel web), crie um router
+separado (`app/routes/web.py`) que importa `templates` de `app.config`
+diretamente -- nunca de `app.main`.
+"""
 
-@router.patch("/update_profile", status_code=status.HTTP_201_CREATED)
-def update_perfil (ProfileContainer: Profile_Content = Depends(), current_user = Depends(deps.get_current_user)):
-    update_profile = {
-        "name":ProfileContainer.name,
-        "username":ProfileContainer.username,
-        "curso":ProfileContainer.curso,
-        "birthday":ProfileContainer.birthday.isoformat() if ProfileContainer.birthday else None
-    }
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from postgrest.exceptions import APIError
+from supabase import AsyncClient
+
+from app.config import get_db
+from app.schemas.profile import ProfileOut, ProfileUpdateRequest
+from app.utils.deps import get_current_user
+from app.utils.security import AuthenticatedUser
+
+router = APIRouter(prefix="/profile", tags=["profile"])
+
+
+@router.get("/me", response_model=ProfileOut)
+async def get_my_profile(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncClient = Depends(get_db),
+):
+    result = (
+        await db.table("profiles")
+        .select("id, name, username, curso, avatar_url, role")
+        .eq("id", user.id)
+        .maybe_single()
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Perfil nao encontrado.")
+    return ProfileOut(**result.data)
+
+
+@router.patch("/me", response_model=ProfileOut)
+async def update_my_profile(
+    changes: ProfileUpdateRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncClient = Depends(get_db),
+):
+    payload = {k: v for k, v in changes.model_dump(exclude_unset=True).items() if v is not None}
+    if not payload:
+        return await get_my_profile(user=user, db=db)
+
     try:
-        response = supabase_admin.table("profiles").update(update_profile).eq("id", current_user).execute()
-    except APIError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Erro no banco de dado: {e}")
-    if not response.data:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Usuário não encontrado."
-        )
-    return {"HTML-CODE": "Usuário atualizado!"}
+        await db.table("profiles").update(payload).eq("id", user.id).execute()
+    except APIError as exc:
+        # Ex.: username duplicado (UNIQUE constraint) -- mensagem clara
+        # em vez de vazar o erro cru do Postgres para o cliente.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nome de usuario ja esta em uso.") from exc
 
-@router.get("/user_profile", status_code=status.HTTP_201_CREATED)
-def user_profile (request: Request, current_user = Depends(deps.get_current_user)):
-    try:
-        profile = supabase_admin.table("profiles").select("name, username, curso, birthday").eq("id", current_user).execute()
-        profile = profile.data
-    except APIError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Erro no banco de dado: {e}")
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Usuário não encontrado."
-        )
-    return {"HTML-CODE": "Página usuário ref<html>"}
+    return await get_my_profile(user=user, db=db)
