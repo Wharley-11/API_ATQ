@@ -1,4 +1,7 @@
-import { useState, useRef, useCallback, useEffect } from "react"
+//Adicionado icons react ;)
+
+import React, { useState, useRef, useCallback, useEffect, ReactNode } from "react"
+import { Sparkles, Settings, Bell, ShieldCheck, Package, IdCard} from 'lucide-react'
 import davi from "./imports/20260703_215322__1_-1.jpg"
 import ana from "./imports/IMG_5229__1_.png"
 import wharley from "./imports/20250304_153619__1___1_.jpg"
@@ -76,12 +79,12 @@ const GLOBAL_CSS = `
 `
 
 /* ─── data ──────────────────────────────────────────────── */
-const TOP_MENU: { key: TopMenu label: string }[] = [
+const TOP_MENU: { key: TopMenu, label: string }[] = [
   { key: "news", label: "News!" },
   { key: "calendar", label: "Calendário" },
   { key: "info", label: "Informativos" },
 ]
-const NAV_ITEMS: { key: NavTab label: string }[] = [
+const NAV_ITEMS: { key: NavTab, label: string }[] = [
   { key: "store", label: "Loja" },
   { key: "home", label: "Início" },
   { key: "settings", label: "Config" },
@@ -475,7 +478,7 @@ function BottomDock({
   cartCount: number
   cartIconRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const icons: Record<NavTab, JSX.Element> = {
+  const icons: Record<NavTab, React.JSX.Element> = {
     store: (
       <svg
         width="20"
@@ -644,7 +647,7 @@ function SlidingPillMenu<T extends string>({
   active,
   onSelect,
 }: {
-  items: { key: T label: string }[]
+  items: { key: T, label: string }[]
   active: T
   onSelect: (k: T) => void
 }) {
@@ -1062,7 +1065,7 @@ function CalendarTab({
 /* ─── INFORMATIVOS TAB ──────────────────────────────────── */
 interface Informativo {
   id: number
-  icon: string
+  icon: ReactNode
   title: string
   body: string
   date: string
@@ -1071,7 +1074,7 @@ interface Informativo {
 const INFORMATIVOS: Informativo[] = [
   {
     id: 1,
-    icon: "🚀",
+    icon: <Sparkles size={18}/>,
     title: "Versão 2.4 disponível",
     body: "Novidades: Calendário interativo, feed Informativos, animação de coração e melhorias de performance geral do app.",
     date: "Hoje, 09:00",
@@ -1079,7 +1082,7 @@ const INFORMATIVOS: Informativo[] = [
   },
   {
     id: 2,
-    icon: "⚙️",
+    icon: <Settings size={20}/>,
     title: "Ajuste no sistema de notificações",
     body: "As notificações push foram recalibradas. Verifique em Configurações > Notificações se suas preferências estão corretas.",
     date: "Ontem, 14:30",
@@ -1087,7 +1090,7 @@ const INFORMATIVOS: Informativo[] = [
   },
   {
     id: 3,
-    icon: "🔔",
+    icon: <Bell size={20}/>,
     title: "Configurações pendentes",
     body: "Você ainda não definiu seus interesses na loja. Complete o perfil para receber recomendações personalizadas.",
     date: "22 ago, 10:15",
@@ -1095,7 +1098,7 @@ const INFORMATIVOS: Informativo[] = [
   },
   {
     id: 4,
-    icon: "🛡️",
+    icon: <ShieldCheck size={20}/>,
     title: "Atualização de segurança aplicada",
     body: "Uma correção de segurança foi aplicada automaticamente. Nenhuma ação necessária da sua parte.",
     date: "21 ago, 08:00",
@@ -1103,7 +1106,7 @@ const INFORMATIVOS: Informativo[] = [
   },
   {
     id: 5,
-    icon: "📦",
+    icon: <Package size={20}/>,
     title: "Sua última compra foi enviada",
     body: "O pedido #4821 foi despachado e deve chegar em até 3 dias úteis. Acompanhe em Loja > Meus Pedidos.",
     date: "20 ago, 17:45",
@@ -1111,7 +1114,7 @@ const INFORMATIVOS: Informativo[] = [
   },
   {
     id: 6,
-    icon: "💳",
+    icon: <IdCard size={20}/>,
     title: "Método de pagamento expirando",
     body: "Seu cartão com final 4291 expira em 30 dias. Atualize em Configurações > Pagamentos para evitar interrupções.",
     date: "19 ago, 12:00",
@@ -1163,7 +1166,7 @@ function InformativosTab() {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 18,
+              color: INFO_TYPE_COLORS[item.type],
               flexShrink: 0,
             }}
           >
