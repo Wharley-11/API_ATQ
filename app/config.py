@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
 
     debug: bool = False
-    environment: str = "development"  # development | production
+    environment: str = "development" # development | production
 
     # --- CORS -----------------------------------------------------------
     # Nunca use "*" em producao com credenciais -- liste os dominios reais

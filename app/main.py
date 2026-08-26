@@ -44,6 +44,9 @@ app = FastAPI(
     description="API ATQ Automation and Comunication",
     version="1.0.2-alpha",
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None, 
+    openapi_url=None 
 )
 
 app.state.limiter = limiter
