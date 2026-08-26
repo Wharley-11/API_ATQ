@@ -26,8 +26,8 @@ from app.utils.security import is_strong_password
 class UserRegisterSchema(BaseModel):
     email: EmailStr
     password: SecretStr
-    name: str = Field(min_length=1, max_length=120)
-    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.]+$")
+    name: str = Field(min_length=1, max_length=300)
+    username: str = Field(min_length=4, max_length=32, pattern=r"^[a-zA-Z0-9_.]+$")
     curso: str = Field(min_length=1, max_length=120)
     birthday: date
 
@@ -37,6 +37,14 @@ class UserRegisterSchema(BaseModel):
         if not is_strong_password(value.get_secret_value()):
             raise ValueError("A senha precisa ter ao menos 8 caracteres, com letras e numeros.")
         return value
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name_strength(cls, value: str) -> str:
+        if not value or not str(value).strip():
+            raise ValueError("O nome é um campo obrigatório a ser preenchido")
+        return value
+
 
 
 class UserLoginSchema(BaseModel):

@@ -64,10 +64,11 @@ async def register(
         signup = await db.auth.sign_up(
             {"email": user_data.email, "password": user_data.password.get_secret_value()}
         )
-    except Exception:
+    except Exception as e:
         # Mensagem generica: nao revela se o e-mail ja esta cadastrado
         # (evita enumeracao de contas existentes).
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nao foi possivel concluir o cadastro.")
+        print("DEBUG name:", repr(user_data.name), "type:", type(user_data.name))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Nao foi possivel concluir o cadastro. {e}")
 
     if not signup.user:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nao foi possivel concluir o cadastro.")
@@ -81,6 +82,9 @@ async def register(
         "birthday": user_data.birthday.isoformat(),
         "role": 1,
     }
+
+    
+
     try:
         await admin_db.table("profiles").update(profile_row).eq("id", new_user_id).execute()
     except APIError:

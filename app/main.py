@@ -42,7 +42,7 @@ from app.utils.security import limiter
 app = FastAPI(
     title="ATQ API",
     description="API ATQ Automation and Comunication",
-    version="1.0.1-alpha",
+    version="1.0.2-alpha",
     lifespan=lifespan,
 )
 
@@ -86,7 +86,7 @@ if (FRONTEND_DIST / "assets").is_dir():
 else:
     print(
         f"[atq-api] Aviso: {FRONTEND_DIST / 'assets'} nao encontrado -- "
-        "rode o build do frontend (ver README-preview.md) antes de acessar /app."
+        "rode o build do frontend (envie uma mensagem para o suporte: wharley.saraiva@outlook.com) antes de acessar /app."
     )
 
 app.include_router(auth.router)
@@ -100,7 +100,7 @@ async def root(request: Request):
     return templates.TemplateResponse(
         name="index.html",
         request=request,
-        context={"title": "ATQ API", "version": "0.0.1-alpha", "debug": settings.debug},
+        context={"title": "ATQ API", "version": "1.0.2-alpha", "debug": settings.debug},
     )
 
 
@@ -117,7 +117,7 @@ async def serve_react_app(full_path: str = ""):
     if not index_file.is_file():
         return HTMLResponse(
             "<h1>Preview indisponivel</h1>"
-            "<p>O frontend ainda nao foi buildado. Veja README-preview.md.</p>",
+            "<p>O frontend ainda nao foi buildado. Envie um e-mail para o suporte: wharley.saraiva@outlook.com.</p>",
             status_code=503,
         )
     return FileResponse(index_file)
