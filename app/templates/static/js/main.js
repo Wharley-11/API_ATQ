@@ -51,9 +51,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ── Footer signature: MeshText applied only to "Alcateia." ─────────
     // The canvas draws a single line with no word-wrap, so the effect is
-    // reserved for the product name; the lead-in sentence stays static
-    // text (see index.html). Font size is picked per breakpoint so the
-    // one word stays comfortably sized at every viewport width.
+    // reserved for the product name; the lead-in sentence and the
+    // "Preview" button below it stay static/normal DOM elements.
     const signatureEl = document.getElementById("alcateia-signature");
     const BREAKPOINTS = [
         ["(min-width: 1024px)", 128],
