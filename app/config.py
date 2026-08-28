@@ -59,6 +59,12 @@ class Settings(BaseSettings):
     # do app (ex.: o dominio do seu backend admin, se houver um painel web).
     cors_allowed_origins: list[str] = Field(default_factory=list)
 
+    # --- SEO / URL publica --------------------------------------------
+    # Usada para montar a tag <Sitemap:> do robots.txt e o <loc> do
+    # sitemap.xml (ver app/routes/seo.py). Troque no .env quando o
+    # dominio final (custom domain) estiver configurado no Render.
+    public_base_url: str = "https://api-atq.onrender.com"
+
     # --- Mercado Pago (checkout) ----------------------------------------
     mp_access_token: str = ""
     mp_webhook_secret: str = ""
