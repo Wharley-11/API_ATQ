@@ -202,7 +202,7 @@ const NEWS_POSTS: Post[] = [
       "PDA + ATQ -> ENERGIAAA! Venha beber conosco no evento mais famoso da UFSC",
     description:
       "O maior evento de BEBEDEIRA da cidade contará com a presença de inumeras atléticas, porém a melhor estará lá: ATQ!",
-    cover: "https://i.ibb.co/FLNvhNfY/100-4999.jpg",
+    cover: "https://i.ibb.co/ZRNhF5kb/100-4999.jpg",
     avatar: ana,
     author: "Diretora de Eventos",
     date: "20 ago",
@@ -215,7 +215,7 @@ const NEWS_POSTS: Post[] = [
       "Júlio vai se embreagar de novo, vai perder esse ATQUERO? Venha no PIRANHAS BAR",
     description:
       "Conferência semestral de bêbados traz alegria com Júlio embreagado dizendo as melhores bobagens da Terra.",
-    cover: "https://i.ibb.co/MxcQV1Xc/8fb45ca9-7cff-45ab-bdfc-49d60ce8c02f.jpg",
+    cover: "https://i.ibb.co/MxWD0W2k/8fb45ca9-7cff-45ab-bdfc-49d60ce8c02f.jpg",
     avatar: ana,
     author: "Ana Dura",
     date: "18 ago",
@@ -227,7 +227,7 @@ const NEWS_POSTS: Post[] = [
     title: "Jogos e esportes, tem como ficar melhor? SIM, JOGOS ALCOÓLICOS!",
     description:
       "A organização anunciou os JOGOS ALCOÓLICOS. Por que você não vêm participar dessa loucura em conjunta com a ATQ?",
-    cover: "https://i.ibb.co/ZRVrCz8r/SAM-0255.jpg",
+    cover: "https://i.ibb.co/1GSkVT68/SAM-0255.jpg",
     avatar: davi,
     author: "Davi - Vice Presidente",
     date: "15 ago",
@@ -753,8 +753,8 @@ function HomeScreen() {
           }}
         >
           <img
-            src="https://i.ibb.co/ycmy5ZKC/logo-alcateia.png"
-            alt="Logo EJIQ"
+            src="https://i.ibb.co/1fWKwLVP/logo-alcateia.png"
+            alt="Logo Alcateia"
             style={{
               width: "100%",
               height: "100%",
@@ -2165,8 +2165,8 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
           }}
         >
           <img
-            src="https://i.ibb.co/ycmy5ZKC/logo-alcateia.png"
-            alt="Logo EJIQ"
+            src="https://i.ibb.co/1fWKwLVP/logo-alcateia.png"
+            alt="Logo Alcateia"
             style={{ width: "100%", height: "100%", objectFit: "contain" }}
           />
         </div>
