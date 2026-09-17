@@ -1,10 +1,5 @@
 @charset "UTF-8";
 
-/* ── Tokens ──────────────────────────────────────────────────────────
-   Keep these in sync with the literal hex values passed as JS options
-   in static/js/main.js — colors that end up inside a <canvas> or SVG
-   filter (TextMorph, Typewriter, MeshText) can't resolve CSS custom
-   properties. */
 :root {
     --bg: #09090b;
     --bg-elevated: #101013;
@@ -32,7 +27,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* ── Background texture ─────────────────────────────────────────────*/
+/* ── Background texture*/
 .bg-dot-grid {
     position: absolute;
     inset: 0;
@@ -53,7 +48,7 @@ body {
     );
 }
 
-/* ── Hero ─────────────────────────────────────────────────────────── */
+/* ── Hero */
 #cabecalho {
     position: relative;
     min-height: 100vh;
@@ -122,7 +117,7 @@ body {
     50% { transform: translateY(6px); opacity: 1; }
 }
 
-/* ── Footer tease ─────────────────────────────────────────────────── */
+/* ── Footer tease */
 #rodape {
     position: relative;
     border-top: 1px solid var(--hairline);
@@ -150,7 +145,7 @@ body {
     opacity: 0.7;
 }
 
-/* ── Preview button ───────────────────────────────────────────────── */
+/* ── Preview button */
 .btn-preview {
     display: inline-flex;
     align-items: center;

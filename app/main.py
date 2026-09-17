@@ -68,9 +68,6 @@ app = FastAPI(
     description="API ATQ Automation and Comunication",
     version="1.0.2-alpha",
     lifespan=lifespan,
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
 )
 
 app.state.limiter = limiter
@@ -101,12 +98,12 @@ app.add_middleware(
 #   - img-src inclui images.unsplash.com e i.ibb.co: e de onde vem hoje
 #     as imagens de produto/post em frontend/src/App.tsx. Adicione novos
 #     dominios aqui se o app passar a usar outro host de imagem.
-#   - script-src fica em 'self': nao ha nenhum <script> inline no projeto
-#     (nem no hero, nem no build do Vite) -- so scripts externos same-origin.
+#   - a documentacao Swagger do FastAPI usa assets do jsdelivr e um pequeno
+#     script inline gerado pelo proprio FastAPI para inicializar a UI.
 _CSP = (
     "default-src 'self'; "
-    "script-src 'self'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data: https://images.unsplash.com https://i.ibb.co; "
     "connect-src 'self'; "

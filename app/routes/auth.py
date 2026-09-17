@@ -20,17 +20,23 @@ Mudancas principais em relacao a versao anterior:
       `tokens_valid_after` no perfil, invalidando tambem o access token
       atual mesmo antes dele expirar (ver security.py para o porque disso
       ser necessario).
+    - /auth/confirm (novo): le token_hash e type gerados pelo link de
+      confirmacao do Supabase, executa verify_otp, cria cookies de sessao
+      (access_token, refresh_token, sb-access-token, sb-refresh-token) e
+      redireciona com seguranca para a URL de destino (padrao: /login).
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from postgrest.exceptions import APIError
 from supabase import AsyncClient
 
-from app.config import get_admin_db, get_db
+from app.config import get_admin_db, get_db, settings
 from app.schemas.auth import RefreshTokenSchema, TokenResponse, UserLoginSchema, UserRegisterSchema
 from app.utils.deps import get_current_user
 from app.utils.security import AuthenticatedUser, limiter
@@ -40,6 +46,58 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _INVALID_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="E-mail ou senha invalidos."
 )
+
+
+def _is_safe_redirect(url: str) -> bool:
+    """Valida se uma URL e segura para redirecionamento (evita Open Redirect)."""
+    if not url:
+        return False
+    parsed = urlparse(url)
+    # URLs relativas seguras (ex: "/login", "/app")
+    if not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//"):
+        return True
+    # URLs absolutas se a origem estiver explicitamente liberada em CORS
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        if origin in settings.cors_allowed_origins:
+            return True
+    return False
+
+
+def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
+    """Configura os cookies de sessao no response com atributos de seguranca."""
+    cookie_kwargs = {
+        "httponly": True,
+        "secure": is_secure,
+        "samesite": "lax",
+        "path": "/",
+    }
+    # Cookies padrao Supabase SSR
+    response.set_cookie(
+        key="sb-access-token",
+        value=session.access_token,
+        max_age=session.expires_in,
+        **cookie_kwargs,
+    )
+    response.set_cookie(
+        key="sb-refresh-token",
+        value=session.refresh_token,
+        max_age=60 * 60 * 24 * 30,  # 30 dias
+        **cookie_kwargs,
+    )
+    # Cookies genericos adicionais para compatibilidade com web apps
+    response.set_cookie(
+        key="access_token",
+        value=session.access_token,
+        max_age=session.expires_in,
+        **cookie_kwargs,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=session.refresh_token,
+        max_age=60 * 60 * 24 * 30,  # 30 dias
+        **cookie_kwargs,
+    )
 
 
 def _session_to_token_response(session, user_id: str, display_name: str) -> TokenResponse:
@@ -80,7 +138,7 @@ async def register(
         "username": user_data.username,
         "curso": user_data.curso,
         "birthday": user_data.birthday.isoformat(),
-        "role": 1,
+        "role": "customer",
     }
 
     
@@ -146,6 +204,90 @@ async def refresh(request: Request, body: RefreshTokenSchema, db: AsyncClient = 
     display_name = (profile.data or {}).get("name", result.user.email or "")
 
     return _session_to_token_response(result.session, result.user.id, display_name)
+
+
+@router.get("/confirm")
+@limiter.limit("20/minute")
+async def confirm(
+    request: Request,
+    token_hash: str = Query(..., description="Hash do token OTP enviado pelo Supabase"),
+    type: str = Query("email", description="Tipo de confirmacao OTP (email, signup, recovery, magiclink, etc.)"),
+    next: str = Query("/login", description="Caminho ou URL para redirecionamento apos confirmacao"),
+    db: AsyncClient = Depends(get_db),
+):
+    """
+    Confirma o e-mail ou sessao via OTP gerado pelo Supabase.
+    Le `token_hash` e `type` gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/login,
+    executa o `verify_otp`, cria os cookies/sessao e redireciona com seguranca para o `next`.
+    """
+    if not token_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Parametro token_hash e obrigatorio.",
+        )
+
+    valid_types = {"email", "signup", "recovery", "magiclink", "invite", "email_change"}
+    clean_type = type.lower()
+    if clean_type not in valid_types:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Tipo de confirmacao invalido: '{type}'.",
+        )
+
+    try:
+        auth_response = await db.auth.verify_otp(
+            {"token_hash": token_hash, "type": clean_type}  # type: ignore[arg-type]
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Link de confirmacao invalido ou expirado. {exc}" if settings.debug else "Link de confirmacao invalido ou expirado.",
+        )
+
+    if not auth_response.user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nao foi possivel verificar a conta com o token informado.",
+        )
+
+    target_url = next if _is_safe_redirect(next) else "/login"
+    is_secure = settings.environment == "production" or request.url.scheme == "https"
+
+    # Se a requisicao solicitar explicitamente JSON (ex.: cliente programatico)
+    accept = request.headers.get("accept", "").lower()
+    if "application/json" in accept and "text/html" not in accept:
+        display_name = ""
+        if auth_response.user:
+            profile = (
+                await db.table("profiles")
+                .select("name")
+                .eq("id", auth_response.user.id)
+                .maybe_single()
+                .execute()
+            )
+            display_name = (profile.data or {}).get("name", auth_response.user.email or "")
+
+        data = (
+            _session_to_token_response(auth_response.session, auth_response.user.id, display_name).model_dump()
+            if auth_response.session
+            else {"message": "Confirmacao concluida com sucesso."}
+        )
+        json_resp = JSONResponse(content=data, status_code=status.HTTP_200_OK)
+        if auth_response.session:
+            _set_auth_cookies(json_resp, auth_response.session, is_secure)
+        return json_resp
+
+    # Se o Supabase confirmou o e-mail mas nao gerou sessao automatica (ex: auto-login desativado)
+    if not auth_response.session:
+        sep = "&" if "?" in target_url else "?"
+        target_url = f"{target_url}{sep}confirmed=true"
+
+    # Padrao (navegador / clique no link do e-mail): redireciona para a URL de destino com os cookies
+    response = RedirectResponse(url=target_url, status_code=status.HTTP_303_SEE_OTHER)
+    if auth_response.session:
+        _set_auth_cookies(response, auth_response.session, is_secure)
+
+    return response
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

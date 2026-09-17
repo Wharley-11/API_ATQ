@@ -13,7 +13,7 @@ const theme = {
 const FEATURE_WORDS = ["Automação", "Comunicação", "Novidades", "Produtos"];
 
 document.addEventListener("DOMContentLoaded", () => {
-    // ── Hero title: "ATQ" ↔ "API" ──────────────────────────────────────
+    // Hero title: "ATQ" ↔ "API" 
     initTextMorph(document.getElementById("hero-title"), {
         words: "ATQ\nAPI",
         color: theme.ink,
@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     });
 
-    // ── Feature typewriter ──────────────────────────────────────────────
+    //  Feature typewriter 
     initTypewriter(document.getElementById("feature-typer"), {
         prefix: "Focado em: ",
         texts: FEATURE_WORDS,
@@ -49,10 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     });
 
-    // ── Footer signature: MeshText applied only to "Alcateia." ─────────
-    // The canvas draws a single line with no word-wrap, so the effect is
-    // reserved for the product name; the lead-in sentence and the
-    // "Preview" button below it stay static/normal DOM elements.
+    // Footer signature: MeshText applied only to "Alcateia."
     const signatureEl = document.getElementById("alcateia-signature");
     const BREAKPOINTS = [
         ["(min-width: 1024px)", 128],
@@ -82,8 +79,6 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     });
 
-    // Rebuild (cheap: one WebGL init) only when crossing a breakpoint,
-    // not on every resize pixel.
     let lastSize = resolveSize();
     const mqls = BREAKPOINTS.map(([q]) => window.matchMedia(q));
     const onBreakpointChange = () => {
