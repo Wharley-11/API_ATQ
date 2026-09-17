@@ -1,168 +1,139 @@
-<!DOCTYPE html>
-<html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="x-apple-disable-message-reformatting">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
-  <title>Confirmação de E-mail • Alcateia</title>
-  <!--[if mso]>
-  <noscript>
-    <xml>
-      <o:OfficeDocumentSettings>
-        <o:PixelsPerInch>96</o:PixelsPerInch>
-      </o:OfficeDocumentSettings>
-    </xml>
-  </noscript>
-  <![endif]-->
-  <style>
-    /* Trava de renderizacao para garantir consistencia entre clientes de e-mail */
-    :root {
-      color-scheme: light dark;
-      supported-color-schemes: light dark;
-    }
-    
-    html, body {
-      margin: 0 auto !important;
-      padding: 0 !important;
-      height: 100% !important;
-      width: 100% !important;
-      background-color: #09090b !important;
-      background-image: linear-gradient(#09090b, #09090b) !important;
-      color: #f1f5f9 !important;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
+    <title>Bem-vindo à Alcateia</title>
+    <style>
+      body, table, td, p, a, h1 {
+        font-family: Arial, Helvetica, sans-serif;
+      }
 
-    /* Impede que o iOS Mail / Apple Mail force links azuis em datas/enderecos */
-    a[x-apple-data-detectors] {
-      color: inherit !important;
-      text-decoration: none !important;
-      font-size: inherit !important;
-      font-family: inherit !important;
-      font-weight: inherit !important;
-      line-height: inherit !important;
-    }
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background-color: #f4f4f4;
+        -webkit-text-size-adjust: 100%;
+        -ms-text-size-adjust: 100%;
+      }
 
-    /* Bloqueio de inversao automatica de cores (Dark / Light Mode) */
-    @media (prefers-color-scheme: dark) {
-      .dm-bg-body { background-color: #09090b !important; background-image: linear-gradient(#09090b, #09090b) !important; }
-      .dm-bg-card { background-color: #111116 !important; background-image: linear-gradient(#111116, #111116) !important; }
-      .dm-bg-header { background-color: #182638 !important; background-image: linear-gradient(180deg, #182638 0%, #111116 100%) !important; }
-      .dm-bg-footer { background-color: #0c0c0e !important; background-image: linear-gradient(#0c0c0e, #0c0c0e) !important; }
-      .dm-btn { background-color: #2563eb !important; background-image: linear-gradient(#2563eb, #2563eb) !important; }
-      .dm-text-white { color: #ffffff !important; }
-      .dm-text-main { color: #cbd5e1 !important; }
-      .dm-text-muted { color: #94a3b8 !important; }
-      .dm-text-subtle { color: #475569 !important; }
-      .dm-border { border-color: #27272a !important; }
-    }
+      table {
+        border-collapse: collapse;
+      }
 
-    @media (prefers-color-scheme: light) {
-      .dm-bg-body { background-color: #09090b !important; background-image: linear-gradient(#09090b, #09090b) !important; }
-      .dm-bg-card { background-color: #111116 !important; background-image: linear-gradient(#111116, #111116) !important; }
-      .dm-bg-header { background-color: #182638 !important; background-image: linear-gradient(180deg, #182638 0%, #111116 100%) !important; }
-      .dm-bg-footer { background-color: #0c0c0e !important; background-image: linear-gradient(#0c0c0e, #0c0c0e) !important; }
-      .dm-btn { background-color: #2563eb !important; background-image: linear-gradient(#2563eb, #2563eb) !important; }
-      .dm-text-white { color: #ffffff !important; }
-      .dm-text-main { color: #cbd5e1 !important; }
-      .dm-text-muted { color: #94a3b8 !important; }
-      .dm-text-subtle { color: #475569 !important; }
-      .dm-border { border-color: #27272a !important; }
-    }
+      img {
+        border: 0;
+        outline: none;
+        text-decoration: none;
+        display: block;
+      }
 
-    /* Suporte a Outlook.com / Office 365 (Prefixos [data-ogsc] e [data-ogsb]) */
-    [data-ogsc] .dm-text-white { color: #ffffff !important; }
-    [data-ogsc] .dm-text-main { color: #cbd5e1 !important; }
-    [data-ogsc] .dm-text-muted { color: #94a3b8 !important; }
-    [data-ogsc] .dm-text-subtle { color: #475569 !important; }
-    [data-ogsb] .dm-bg-body { background-color: #09090b !important; background-image: linear-gradient(#09090b, #09090b) !important; }
-    [data-ogsb] .dm-bg-card { background-color: #111116 !important; background-image: linear-gradient(#111116, #111116) !important; }
-    [data-ogsb] .dm-bg-header { background-color: #182638 !important; background-image: linear-gradient(180deg, #182638 0%, #111116 100%) !important; }
-    [data-ogsb] .dm-bg-footer { background-color: #0c0c0e !important; background-image: linear-gradient(#0c0c0e, #0c0c0e) !important; }
-    [data-ogsb] .dm-btn { background-color: #2563eb !important; background-image: linear-gradient(#2563eb, #2563eb) !important; }
-  </style>
-</head>
-<body class="dm-bg-body" style="margin: 0; padding: 0; background-color: #09090b; background-image: linear-gradient(#09090b, #09090b); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f1f5f9;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="dm-bg-body" style="background-color: #09090b; background-image: linear-gradient(#09090b, #09090b); padding: 40px 16px;">
-    <tr>
-      <td align="center">
-        <!-- Container Principal -->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="dm-bg-card dm-border" style="max-width: 560px; background-color: #111116; background-image: linear-gradient(#111116, #111116); border: 1px solid #27272a; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);">
-          
-          <!-- Cabecalho com Icone Linear de Lobo e Luta -->
-          <tr>
-            <td align="center" class="dm-bg-header" style="padding: 38px 32px 22px 32px; background-color: #182638; background-image: linear-gradient(180deg, #182638 0%, #111116 100%);">
-              
-              <!-- Badge com a Logo Oficial -->
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
-                <tr>
-                  <td align="center" valign="middle" style="width: 58px; height: 58px; background-color: #233F61; background-image: linear-gradient(#233F61, #233F61); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 16px; text-align: center; box-shadow: 0 4px 20px rgba(35, 63, 97, 0.45); padding: 8px;">
-                    <img src="https://raw.githubusercontent.com/Wharley-11/images_from_html-email/main/wolf_icon_alcateia_email.png" 
-                         alt="Logo Alcateia" 
-                         width="42" 
-                         height="42" 
-                         style="display: block; width: 42px; height: 42px; max-width: 100%; border: 0; outline: none; text-decoration: none; margin: 0 auto;" />
-                  </td>
-                </tr>
-              </table>
+      a {
+        text-decoration: none;
+      }
 
-              <h1 class="dm-text-white" style="margin: 18px 0 0 0; font-size: 24px; font-weight: 700; color: #ffffff !important; letter-spacing: -0.02em;">
-                Bem-vindo à Alcateia!
-              </h1>
-            </td>
-          </tr>
+      @media screen and (max-width: 620px) {
+        .wrapper {
+          width: 100% !important;
+        }
 
-          <!-- Corpo da Mensagem -->
-          <tr>
-            <td style="padding: 20px 36px 36px 36px;">
-              <p class="dm-text-muted" style="margin: 0 0 16px 0; font-size: 15px; line-height: 24px; color: #94a3b8 !important;">
-                Olá, ficamos felizes em ter você conosco!
-              </p>
-              <p class="dm-text-main" style="margin: 0 0 28px 0; font-size: 15px; line-height: 24px; color: #cbd5e1 !important;">
-                Para ativar sua conta e acessar todos os recursos do aplicativo, confirme seu endereço de e-mail clicando no botão abaixo:
-              </p>
+        .inner {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
 
-              <!-- Botao de Acao -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td align="center" style="padding: 8px 0 32px 0;">
-                    <!-- Botao com fallback de gradiente contra inversao -->
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                      <tr>
-                        <td align="center" class="dm-btn" style="border-radius: 10px; background-color: #2563eb; background-image: linear-gradient(#2563eb, #2563eb); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);">
-                          <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/login"
-                             target="_blank"
-                             class="dm-text-white"
-                             style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: #ffffff !important; text-decoration: none !important; border-radius: 10px; border: 1px solid #2563eb;">
-                            Confirmar meu e-mail
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+        .stack {
+          display: block !important;
+          width: 100% !important;
+        }
 
-          <!-- Rodape -->
-          <tr>
-            <td class="dm-bg-footer" style="padding: 24px 36px; background-color: #0c0c0e; background-image: linear-gradient(#0c0c0e, #0c0c0e); border-top: 1px solid #1f1f23; text-align: center;">
-              <p class="dm-text-subtle" style="margin: 0 0 6px 0; font-size: 12px; color: #475569 !important; line-height: 18px;">
-                Este link expira em breve. Se você não solicitou este cadastro, pode ignorar este e-mail com segurança. Caso ocorra algum erro, contate o nosso suporte ;)
-              </p>
-              <p class="dm-text-subtle" style="margin: 0; font-size: 11px; color: #334155 !important;">
-                © Alcateia • Todos os direitos reservados.
-              </p>
-            </td>
-          </tr>
+        .button-cell {
+          width: 100% !important;
+        }
 
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
+        .button-link {
+          display: block !important;
+          width: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin:0; padding:0; background-color:#f4f4f4;">
+    <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">
+      Confirme seu e-mail para ativar sua conta na Alcateia.
+    </div>
+
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#f4f4f4" style="background-color:#f4f4f4; width:100%;">
+      <tr>
+        <td align="center" valign="top" style="padding:24px 12px;">
+          <table class="wrapper" role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%; max-width:600px;">
+            <tr>
+              <td align="center" valign="top" bgcolor="#111116" style="background-color:#111116; border-radius:16px; overflow:hidden;">
+                <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;">
+                  <tr>
+                    <td align="center" style="padding:32px 24px 20px; background:linear-gradient(180deg, #182638 0%, #111116 100%); background-color:#182638;">
+                      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                        <tr>
+                          <td align="center" valign="middle" width="58" height="58" style="width:58px; height:58px; background-color:#e0f7fa; border:1px solid rgba(255,255,255,0.25); border-radius:16px; text-align:center;">
+                            <img src="https://raw.githubusercontent.com/Wharley-11/images_from_html-email/main/wolf_icon_alcateia_email.png" alt="Logo Alcateia" width="42" height="42" style="display:block; width:42px; height:42px; margin:0 auto;" />
+                          </td>
+                        </tr>
+                      </table>
+
+                      <h1 style="margin:18px 0 0; font-size:24px; line-height:30px; font-weight:700; color:#ffffff; letter-spacing:-0.02em; text-align:center;">
+                        AaAuuUu! Que bom ter você aqui :)
+                      </h1>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td class="inner" style="padding:24px 36px 32px; background-color:#111116;">
+                      <p style="margin:0 0 16px; font-size:15px; line-height:24px; color:#94a3b8; text-align:left;">
+                        Ficamos felizes em ter você conosco!
+                      </p>
+
+                      <p style="margin:0 0 28px; font-size:15px; line-height:24px; color:#cbd5e1; text-align:left;">
+                        Para ativar sua conta e acessar todos os recursos do aplicativo, confirme seu endereço de e-mail clicando no botão abaixo:
+                      </p>
+
+                      <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%; margin:0 auto;">
+                        <tr>
+                          <td align="center" class="button-cell" style="padding:0 0 24px; text-align:center;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                              <tr>
+                                <td align="center" bgcolor="#2563eb" style="border-radius:10px; background-color:#2563eb; box-shadow:0 4px 14px rgba(37,99,235,0.35);">
+                                  <a class="button-link" href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/auth/confirmed" target="_blank" style="display:inline-block; padding:14px 32px; font-size:15px; line-height:20px; font-weight:600; color:#ffffff; text-decoration:none; border-radius:10px;">
+                                    Confirmar e-mail
+                                  </a>
+                                </td>
+                              </tr>
+                            </table>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td style="padding:22px 36px; background-color:#0c0c0e; border-top:1px solid #1f1f23; text-align:center;">
+                      <p style="margin:0 0 6px; font-size:12px; line-height:18px; color:#475569; text-align:center;">
+                        Este link expira em breve. Se você não solicitou este cadastro, pode ignorar este e-mail com segurança.
+                        Caso ocorra algum erro, contate o nosso suporte ;)
+                      </p>
+                      <p style="margin:0; font-size:11px; line-height:18px; color:#334155; text-align:center;">
+                        © Alcateia - Todos os direitos reservados.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
 </html>

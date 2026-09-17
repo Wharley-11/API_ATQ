@@ -23,7 +23,10 @@ Mudancas principais em relacao a versao anterior:
     - /auth/confirm (novo): le token_hash e type gerados pelo link de
       confirmacao do Supabase, executa verify_otp, cria cookies de sessao
       (access_token, refresh_token, sb-access-token, sb-refresh-token) e
-      redireciona com seguranca para a URL de destino (padrao: /login).
+      redireciona com seguranca para a URL de destino (padrao:
+      /auth/confirmed).
+    - /auth/confirmed (novo): pagina HTML de destino padrao apos a
+      confirmacao, com CTA para reabrir o app via deep link.
 """
 
 from __future__ import annotations
@@ -32,11 +35,11 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from postgrest.exceptions import APIError
 from supabase import AsyncClient
 
-from app.config import get_admin_db, get_db, settings
+from app.config import get_admin_db, get_db, settings, templates
 from app.schemas.auth import RefreshTokenSchema, TokenResponse, UserLoginSchema, UserRegisterSchema
 from app.utils.deps import get_current_user
 from app.utils.security import AuthenticatedUser, limiter
@@ -212,12 +215,12 @@ async def confirm(
     request: Request,
     token_hash: str = Query(..., description="Hash do token OTP enviado pelo Supabase"),
     type: str = Query("email", description="Tipo de confirmacao OTP (email, signup, recovery, magiclink, etc.)"),
-    next: str = Query("/login", description="Caminho ou URL para redirecionamento apos confirmacao"),
+    next: str = Query("/auth/confirmed", description="Caminho ou URL para redirecionamento apos confirmacao"),
     db: AsyncClient = Depends(get_db),
 ):
     """
     Confirma o e-mail ou sessao via OTP gerado pelo Supabase.
-    Le `token_hash` e `type` gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/login,
+    Le `token_hash` e `type` gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/auth/confirmed,
     executa o `verify_otp`, cria os cookies/sessao e redireciona com seguranca para o `next`.
     """
     if not token_hash:
@@ -250,7 +253,7 @@ async def confirm(
             detail="Nao foi possivel verificar a conta com o token informado.",
         )
 
-    target_url = next if _is_safe_redirect(next) else "/login"
+    target_url = next if _is_safe_redirect(next) else "/auth/confirmed"
     is_secure = settings.environment == "production" or request.url.scheme == "https"
 
     # Se a requisicao solicitar explicitamente JSON (ex.: cliente programatico)
@@ -288,6 +291,15 @@ async def confirm(
         _set_auth_cookies(response, auth_response.session, is_secure)
 
     return response
+
+
+@router.get("/confirmed", response_class=HTMLResponse, include_in_schema=False)
+async def confirmed(request: Request):
+    """
+    Pagina de destino padrao apos GET /auth/confirm: informa que o
+    e-mail foi confirmado e oferece um atalho para reabrir o app.
+    """
+    return templates.TemplateResponse(name="email_confirmed.html", request=request, context={})
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

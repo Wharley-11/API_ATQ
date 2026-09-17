@@ -96,8 +96,11 @@ app.add_middleware(
 #   - fonts.googleapis.com/fonts.gstatic.com: Google Fonts, usado no
 #     index.html do hero e do /app.
 #   - img-src inclui images.unsplash.com e i.ibb.co: e de onde vem hoje
-#     as imagens de produto/post em frontend/src/App.tsx. Adicione novos
-#     dominios aqui se o app passar a usar outro host de imagem.
+#     as imagens de produto/post em frontend/src/App.tsx. Tambem inclui
+#     raw.githubusercontent.com, usado pelo icone da Alcateia em
+#     email_confirmed.html (mesmo host ja referenciado no e-mail de
+#     confirmacao, email_supabase.html). Adicione novos dominios aqui se
+#     o app passar a usar outro host de imagem.
 #   - a documentacao Swagger do FastAPI usa assets do jsdelivr e um pequeno
 #     script inline gerado pelo proprio FastAPI para inicializar a UI.
 _CSP = (
@@ -105,7 +108,7 @@ _CSP = (
     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
     "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data: https://images.unsplash.com https://i.ibb.co; "
+    "img-src 'self' data: https://images.unsplash.com https://i.ibb.co https://raw.githubusercontent.com; "
     "connect-src 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "

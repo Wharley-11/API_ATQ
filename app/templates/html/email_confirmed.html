@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>E-mail confirmado · ATQ API</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- reaproveita :root (tokens de cor) e .bg-dot-grid do style.css do hero,
+         para a confirmacao parecer parte do mesmo produto em vez de uma pagina generica -->
+    <link rel="stylesheet" type="text/css" href="/static/css/style.css">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .confirm-card {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 26rem;
+            text-align: center;
+        }
+
+        .confirm-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 4rem;
+            height: 4rem;
+            margin: 0 0 1.5rem;
+            border: 1px solid var(--hairline);
+            border-radius: 1.1rem;
+            background: var(--bg-elevated);
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .confirm-badge:hover,
+        .confirm-badge:focus-visible {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .confirm-badge img {
+            width: 2.5rem;
+            height: 2.5rem;
+            display: block;
+        }
+
+        .confirm-title {
+            margin: 0 0 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .confirm-message {
+            margin: 0 0 2.25rem;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: var(--muted);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.75rem;
+            border-radius: 999px;
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: var(--bg);
+            font-family: var(--font-sans);
+            font-weight: 600;
+            font-size: 0.9rem;
+            letter-spacing: 0.01em;
+            text-decoration: none;
+            transition: background-color 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+            cursor: pointer;
+        }
+
+        .btn:hover,
+        .btn:focus-visible {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .fallback-hint {
+            margin: 1.5rem 0 0;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            line-height: 1.7;
+            letter-spacing: 0.02em;
+            color: var(--muted);
+            opacity: 0.75;
+        }
+
+        .confirm-eyebrow {
+            display: block;
+            margin-bottom: 1.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.35em;
+            color: var(--muted);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-dot-grid" aria-hidden="true"></div>
+
+    <main class="confirm-card">
+        <span class="confirm-eyebrow">ATQ // API</span>
+
+        <a href="alcateia://login?confirmed=true" class="confirm-badge">
+            <img src="https://raw.githubusercontent.com/Wharley-11/images_from_html-email/main/wolf_icon_alcateia_email.png" alt="Alcateia" width="40" height="40">
+        </a>
+
+        <h1 class="confirm-title">E-mail confirmado</h1>
+        <p class="confirm-message">Sua conta na Alcateia foi ativada com sucesso. Você já pode voltar para o aplicativo.</p>
+
+        <a href="alcateia://login?confirmed=true" id="open-app" class="btn">
+            Abrir Aplicativo
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 8h9M8 3.5 12.5 8 8 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </a>
+
+        <p class="fallback-hint">Se estiver no computador, abra este link pelo celular para voltar ao aplicativo.</p>
+    </main>
+
+    <script>
+        (function () {
+            var link = document.getElementById("open-app");
+            if (!link) return;
+            var triggered = false;
+            var openApp = function () {
+                if (triggered) return;
+                triggered = true;
+                window.location.href = link.href;
+            };
+            // tentativa leve e nao bloqueante de abrir o app automaticamente;
+            // o clique no botao continua funcionando normalmente como fallback
+            var timer = setTimeout(openApp, 700);
+            window.addEventListener("pagehide", function () {
+                clearTimeout(timer);
+            });
+        })();
+    </script>
+</body>
+
+</html>
