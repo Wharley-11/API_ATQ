@@ -64,7 +64,10 @@ Voce apontou os 3 maiores problemas de JWT -- e essa e a resposta a cada um:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -194,6 +197,45 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
         role=int(profile.get("role") or 1),
         issued_at=issued_at,
     )
+
+
+# --------------------------------------------------------------------------
+# Token de acesso a /auth/confirmed (pagina HTML pos-confirmacao)
+# --------------------------------------------------------------------------
+# Objetivo: impedir que qualquer um acesse /auth/confirmed digitando a URL
+# direto no navegador -- a pagina so deve renderizar para quem acabou de
+# vir do link de confirmacao do Supabase (GET /auth/confirm). Nao exigimos
+# login (o Supabase pode ter auto-login desativado, ver auth.py), entao a
+# protecao e um token HMAC de vida curta anexado na URL de redirecionamento,
+# nao uma sessao.
+#
+# Por que HMAC simples em vez de JWT/itsdangerous: o token nao carrega
+# nenhum dado sensivel (so um timestamp), so precisa provar "isso foi
+# emitido pelo nosso /auth/confirm ha poucos minutos" -- um HMAC de uma
+# linha resolve isso sem dependencia nova.
+_CONFIRM_PAGE_KEY = hashlib.sha256(f"confirm-page:{settings.supabase_secret_key}".encode()).digest()
+_CONFIRM_PAGE_TOKEN_MAX_AGE = 300  # 5 minutos -- tempo de sobra para o redirect do navegador
+
+
+def make_confirm_page_token() -> str:
+    """Gera o token de uso unico (na pratica, de vida curta) para /auth/confirmed."""
+    issued_at = str(int(time.time()))
+    signature = hmac.new(_CONFIRM_PAGE_KEY, issued_at.encode(), hashlib.sha256).hexdigest()
+    return f"{issued_at}.{signature}"
+
+
+def verify_confirm_page_token(token: str | None) -> bool:
+    """Valida assinatura e expiracao do token de /auth/confirmed."""
+    if not token or "." not in token:
+        return False
+    issued_at, _, signature = token.partition(".")
+    if not issued_at.isdigit():
+        return False
+    expected = hmac.new(_CONFIRM_PAGE_KEY, issued_at.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return False
+    age_seconds = time.time() - int(issued_at)
+    return 0 <= age_seconds <= _CONFIRM_PAGE_TOKEN_MAX_AGE
 
 
 # --------------------------------------------------------------------------

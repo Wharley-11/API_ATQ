@@ -1,32 +1,23 @@
 """
 app/routes/auth.py -- Autenticacao.
 
-Mudancas principais em relacao a versao anterior:
-    - Rate limiting em /login e /register (slowapi) -- protege contra
-      forca bruta e credential stuffing (testar uma lista vazada de
-      email:senha contra o endpoint de login).
-    - Mensagens de erro genericas: login nunca revela se o problema foi
-      "email nao existe" ou "senha errada" -- ambos caem na mesma mensagem,
-      o que impede um atacante de enumerar quais e-mails tem conta.
-    - Cadastro agora e transacional na pratica: se a criacao do perfil
-      falhar depois do sign_up, o usuario de auth recem-criado e removido
-      (rollback manual) para nao deixar contas "fantasmas" sem perfil.
-    - Cadastro retorna tokens (como login) para o usuario nao precisar
-      logar de novo logo depois de se cadastrar -- e o formato que o
-      ApiClient do app Flet ja espera (ver AuthResult).
-    - /auth/refresh (novo): renova o access token usando o refresh token,
-      sem precisar pedir a senha de novo.
-    - /auth/logout (novo): revoga o refresh token no Supabase E marca
-      `tokens_valid_after` no perfil, invalidando tambem o access token
-      atual mesmo antes dele expirar (ver security.py para o porque disso
-      ser necessario).
-    - /auth/confirm (novo): le token_hash e type gerados pelo link de
-      confirmacao do Supabase, executa verify_otp, cria cookies de sessao
-      (access_token, refresh_token, sb-access-token, sb-refresh-token) e
-      redireciona com seguranca para a URL de destino (padrao:
-      /auth/confirmed).
-    - /auth/confirmed (novo): pagina HTML de destino padrao apos a
-      confirmacao, com CTA para reabrir o app via deep link.
+O que esse código está estruturado a fazer:
+    1. Rate limiting; protege contra força bruta e credential stuffing
+    2. Mensagens de erro genericas
+    3. Cadastro é transacional, ou seja, caso a criação do perfil falhe depois
+    de um sign up, o usuário recem criado é deletado (rollback manual), evitando
+    contas fantasmas sem perfil
+    4. Cadastro retorna tokens (Formato que APIClient do app flet deve esperar... - AuthResult)
+    5. /auth/refresh: revoga o access token usando o refresh token, sem pedir senha
+    6. /auth/logout: revoga o refresh token no supabase e marca tokens_valid_after no perfil,
+    invalidando também o access token atual mesmo antes dele expirar (analisar security.py p/ mais info)
+    7. /auth/confirm: le token_hash e type gerados pelo link de confirmação do supabase, executa verify_otp,
+    cria cookies de sessão (access_token, refresh_token, sb-access-token, sb-refresh-token) e por fim,
+    redireciona com segurança para /auth/confirmed
+    8. /auth/confirmed: pagina html de destino padrão após confirmação, com CTA para reabrir o app via
+    deep link. Detalhe, só vai renderizar caso o token 't' é valido e recente (p/ mais detalhes: make_confirm_page_token
+    verify_confirm_page_token em security.py), acessando direto pela url, cai em 404
+
 """
 
 from __future__ import annotations
@@ -42,7 +33,7 @@ from supabase import AsyncClient
 from app.config import get_admin_db, get_db, settings, templates
 from app.schemas.auth import RefreshTokenSchema, TokenResponse, UserLoginSchema, UserRegisterSchema
 from app.utils.deps import get_current_user
-from app.utils.security import AuthenticatedUser, limiter
+from app.utils.security import AuthenticatedUser, limiter, make_confirm_page_token, verify_confirm_page_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -220,8 +211,8 @@ async def confirm(
 ):
     """
     Confirma o e-mail ou sessao via OTP gerado pelo Supabase.
-    Le `token_hash` e `type` gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/auth/confirmed,
-    executa o `verify_otp`, cria os cookies/sessao e redireciona com seguranca para o `next`.
+    Le 'token_hash' e 'type' gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/auth/confirmed,
+    executa o `verify_otp`, cria os cookies/sessao e redireciona com seguranca para o 'next'.
     """
     if not token_hash:
         raise HTTPException(
@@ -285,6 +276,13 @@ async def confirm(
         sep = "&" if "?" in target_url else "?"
         target_url = f"{target_url}{sep}confirmed=true"
 
+    # /auth/confirmed exige um token de vida curta na URL (ver
+    # verify_confirm_page_token) -- sem isso, alguem digitando o endereco
+    # direto no navegador tambem veria a pagina de confirmacao.
+    if urlparse(target_url).path == "/auth/confirmed":
+        sep = "&" if "?" in target_url else "?"
+        target_url = f"{target_url}{sep}t={make_confirm_page_token()}"
+
     # Padrao (navegador / clique no link do e-mail): redireciona para a URL de destino com os cookies
     response = RedirectResponse(url=target_url, status_code=status.HTTP_303_SEE_OTHER)
     if auth_response.session:
@@ -294,11 +292,16 @@ async def confirm(
 
 
 @router.get("/confirmed", response_class=HTMLResponse, include_in_schema=False)
-async def confirmed(request: Request):
+async def confirmed(request: Request, t: str | None = Query(None)):
     """
-    Pagina de destino padrao apos GET /auth/confirm: informa que o
-    e-mail foi confirmado e oferece um atalho para reabrir o app.
+    Para bloquear que qualquer um consiga acessar /auth/confirmed/, 
+    foi criado um gerador de token HMAC-SHA256 em deps e um leitor.
+    Então, quando o usuário for confirmar seu email, vai ser gerado o token
+    redirecionado para /confirmed carregando o token, e assim cai
+    na página correta. Caso não haja o token, cairá em 404
     """
+    if not verify_confirm_page_token(t):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return templates.TemplateResponse(name="email_confirmed.html", request=request, context={})
 
 
@@ -307,13 +310,13 @@ async def logout(
     user: AuthenticatedUser = Depends(get_current_user),
     admin_db: AsyncClient = Depends(get_admin_db),
 ):
-    # 1) Revoga o refresh token no Supabase -- impede renovar a sessao.
+    # 1. Revoga o refresh token no Supabase -- impede renovar a sessao.
     try:
         await admin_db.auth.admin.sign_out(user.id)
     except Exception:
         pass  # nao bloqueia o logout local se a chamada ao Auth falhar
 
-    # 2) Marca "tokens_valid_after" agora -- invalida IMEDIATAMENTE qualquer
+    # 2. Marca "tokens_valid_after" agora -- invalida IMEDIATAMENTE qualquer
     # access token ja emitido para este usuario, mesmo os que ainda nao
     # expiraram (ver security.py, resolve_authenticated_user).
     await admin_db.table("profiles").update(
