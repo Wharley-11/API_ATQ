@@ -1,16 +1,13 @@
 """
-app/utils/deps.py -- Dependencias de autenticacao e autorizacao (FastAPI Depends).
+app/utils/deps.py -- Dependencias de autenticação e autorização (FastAPI Depends).
 
-Convencao de papel (coluna `role` em `profiles`, inteiro):
-    1 = cliente comum (padrao)
-    2 = vendedor (seller) -- pode gerenciar produtos e ver pedidos proprios
-    3 = administrador -- alem de tudo do vendedor, pode alterar status de
-        qualquer pedido e acessar operacoes administrativas
+    Como o app e o banco de dados trata os clients com uma hierarquia de funções, dadas por:
+    role em profiles, há uma convenção de papel: cliente (padrão); vendedor (seller) e admin
+    1. Vendedor: pode gerenciar produtos e ver os pedidos PRÓPRIOS
+    2. Admin: além das funções do vendedor, pode alterar status de qualquer pedido e acessar tudo 
 
-Cada dependencia abaixo devolve um `AuthenticatedUser` (ver security.py) ou
-lanca 401/403. Como o FastAPI cacheia o resultado de uma dependencia por
-requisicao, usar `get_current_user` varias vezes na mesma rota nao repete
-a validacao nem a consulta ao banco.
+    Cada dependência, devolve "AuthenticatedUser" (ver security.py) ou lança 401/403.
+    (deixou de ser usado o get_current_user na primeira versão)
 """
 
 from __future__ import annotations
@@ -32,7 +29,7 @@ async def get_current_user(
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Autenticacao necessaria.",
+            detail="Autenticação necessária.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return await resolve_authenticated_user(credentials.credentials, db)
@@ -42,7 +39,7 @@ async def get_current_user_optional(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: AsyncClient = Depends(get_db),
 ) -> AuthenticatedUser | None:
-    """Para rotas publicas que mudam de comportamento se o usuario estiver logado."""
+    # Para rotas publicas que mudam de comportamento se o usuario estiver logado -- Recomendação da IA
     if credentials is None:
         return None
     try:
@@ -53,22 +50,21 @@ async def get_current_user_optional(
 
 def require_role(minimum_role: int):
     """
-    Fabrica de dependencia: `Depends(require_role(2))` exige papel >= 2
-    (vendedor ou superior). Centraliza a checagem de autorizacao em vez de
-    repetir `if role < 2: raise ...` em cada rota (como no codigo original).
+    Agora, basta usar "Depends(require_role(2))" para exigir papel >= 2;
+    Não é mais feito com if role < 2: raise .....
     """
 
     async def _dependency(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         if user.role < minimum_role:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Voce nao tem permissao para acessar este recurso.",
+                detail="Voce nao tem permissão para acessar este recurso.",
             )
         return user
 
     return _dependency
 
 
-# Atalhos usados nas rotas -- ver convencao de papel no topo do arquivo.
+# Atalhos usados nas rotas
 require_seller = require_role(2)
 require_admin = require_role(3)

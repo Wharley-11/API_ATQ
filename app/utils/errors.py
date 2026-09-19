@@ -1,36 +1,17 @@
 """
 app/utils/errors.py -- Tratamento global de erros (404/401/403/422/500).
 
-DECISAO DE ARQUITETURA MAIS IMPORTANTE DESTE ARQUIVO -- leia antes de mudar:
+    Como a API cumpre tanto com algumas páginas do navegar e requisições JSON
+    (pelo futuro app flet), se todo erro virasse html, toda chamda de api
+    iria falhar, então a solução encontrada foi:
 
-    Esta API tem DOIS tipos de consumidor bem diferentes:
-      1. Paginas renderizadas para navegador: "/", "/app" (SPA React) e,
-         se um dia for religado, "/perfil".
-      2. Uma API JSON pura (rotas /auth, /profile, /sheets e as de
-         marketplace sem prefixo: /products, /cart, /checkout, /orders,
-         /order/{id}, /seller/*), consumida pelo APP FLET (mobile) e por
-         eventual fetch() do proprio frontend.
+    rotas de superfície recebem html;
+    rotas diferentes,  só é devolvido html caso o cliente explicitamente tenta 
+    pedir via header, ou seja, digitando o endpoint no navegador
+    Logo, um client http programático (como o flet ou httpx) continua recebendo
+    o necessário {"detail": .......}
 
-    Se todo erro 404/401/403/500 virasse HTML (como um "redirecionamento
-    para pagina de erro" ingenuo faria), TODA CHAMADA DE API DO APP FLET
-    QUE FALHASSE RECEBERIA HTML EM VEZ DE JSON -- o cliente mobile espera
-    `{"detail": "..."}" e quebraria ao tentar fazer `response.json()` em
-    uma pagina HTML. Isso derrubaria login, checkout, tudo.
-
-    A solucao correta (e o que Rails/Django REST/Laravel fazem) e
-    negociacao de conteudo:
-      - Rotas que sao claramente "superficie de navegador" (`/`, `/app*`,
-        `/perfil*`) sempre recebem a pagina HTML.
-      - Para qualquer outra rota (a API), so respondemos HTML se o
-        cliente explicitamente pedir isso via header `Accept: text/html`
-        -- ou seja, alguem digitando a URL de um endpoint de API direto
-        no navegador. Um cliente HTTP programatico (Flet, httpx, curl sem
-        `-H "Accept: text/html"`) nunca envia isso, entao continua
-        recebendo `{"detail": ...}` exatamente como antes desta mudanca.
-
-    Isso satisfaz o pedido original (rota inexistente digitada no
-    navegador -> pagina bonita) SEM quebrar o contrato JSON que o app
-    mobile e o proprio frontend ja dependem.
+    Dessa forma não quebra com as requisições do app
 """
 
 from __future__ import annotations
@@ -46,8 +27,7 @@ from app.config import templates
 
 logger = logging.getLogger("atq_api.errors")
 
-# Prefixos que sao sempre HTML, independente do header Accept -- sao
-# paginas feitas para navegador, nunca chamadas por um cliente de API.
+# prefixos que são html, são páginas p/ o navegador, nunca chamada de api
 _HTML_ROUTE_PREFIXES = ("/app", "/perfil")
 
 
@@ -55,10 +35,7 @@ def _wants_html(request: Request) -> bool:
     path = request.url.path
     if path == "/" or path.startswith(_HTML_ROUTE_PREFIXES):
         return True
-    # Fallback por negociacao de conteudo: cobre alguem digitando a URL
-    # de um endpoint de API direto no navegador (ex.: /seller/products).
-    # Clientes programaticos (Flet, httpx) nao mandam "text/html" no
-    # Accept a menos que configurados explicitamente para isso.
+    #Fallback
     return "text/html" in request.headers.get("accept", "")
 
 
@@ -90,17 +67,18 @@ _ERROR_COPY: dict[int, tuple[str, str]] = {
     status.HTTP_500_INTERNAL_SERVER_ERROR: (
         "Erro interno",
         "Algo deu errado do nosso lado. Já estamos cientes.",
-    ),
+    ), 
 }
 _DEFAULT_COPY = ("Ocorreu um erro", "Algo não saiu como esperado.")
 
 
 def _render_html_error(request: Request, status_code: int, detail: str | None = None) -> HTMLResponse:
     title, message = _ERROR_COPY.get(status_code, _DEFAULT_COPY)
-    # `detail` aqui so vem de HTTPException levantada explicitamente pelo
-    # nosso proprio codigo (ex.: "Voce nao tem permissao...") -- nunca da
-    # excecao crua de um 500, que tem seu proprio handler abaixo e jamais
-    # repassa `str(exc)` para o cliente.
+
+    """
+    Detalhe importante: detail só vem de httpexception trazido pelo próprio código,
+    nunca da exceção crua de um 500. JAMAIS repassar str(exc) p/ client
+    """
     if detail and status_code != status.HTTP_500_INTERNAL_SERVER_ERROR:
         message = detail
     return templates.TemplateResponse(
@@ -112,12 +90,7 @@ def _render_html_error(request: Request, status_code: int, detail: str | None = 
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    """
-    Substitui o handler padrao do FastAPI/Starlette para TODA
-    HTTPException -- inclui o 404 automatico de rota inexistente e os
-    401/403 levantados em app/utils/deps.py (get_current_user,
-    require_role) e nas rotas.
-    """
+    # Substitui o handler padrão do FastAPI para toda HTTPException
     if _wants_html(request):
         detail = exc.detail if isinstance(exc.detail, str) else None
         return _render_html_error(request, exc.status_code, detail)
@@ -132,7 +105,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     # Erros de validacao (422) sao inerentemente estruturados (lista de
     # campos + motivo) -- mantemos sempre JSON. Nenhuma rota HTML deste
     # projeto recebe corpo validado por Pydantic hoje; se isso mudar,
-    # revisite esta funcao.
+    # revisite esta funcao. -- Recomendação da IA
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"detail": exc.errors()},
@@ -141,13 +114,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 async def unhandled_exception_handler(request: Request, exc: Exception):
     """
-    Rede de seguranca para QUALQUER excecao nao tratada (bug, falha de
-    rede com o Supabase nao encapsulada, etc.). Garante duas coisas:
-      1. O cliente NUNCA ve `str(exc)`, stack trace, nome de tabela,
-         query, path de arquivo -- nada que ajude a mapear a infra.
-      2. O time ve o stack trace completo no log do servidor (Render).
+    Qualquer exceção não tratada (talvez ocorrida por um bug, falha de rede, etc)
+    cai aqui, logo o cliente nunca vê "str(exc)", ou nome de tabela, query, 
+    path de arquivo, ou qualquer coisa que torne possivel dele mapear a infraestrutura da api
+    Só é visível no log do servidor render. Metodo de segurança
     """
-    logger.exception("Erro nao tratado em %s %s", request.method, request.url.path)
+    logger.exception("Erro não tratado em %s %s", request.method, request.url.path)
     if _wants_html(request):
         return _render_html_error(request, status.HTTP_500_INTERNAL_SERVER_ERROR)
     return JSONResponse(

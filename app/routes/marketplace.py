@@ -1,17 +1,13 @@
 """
 app/routes/marketplace.py -- Rotas do marketplace.
 
-Mapa de autorizacao (quem pode chamar o que):
-    Publico            -> GET /products, GET /product/{id}
-    Cliente logado      -> tudo em /cart*, /checkout, /orders*, /order/{id}*
-    Vendedor (role>=2)  -> /seller/* e PATCH em /order/{id}/status
-    Webhook do MP       -> POST /checkout/webhook, SEM auth de usuario --
-                            protegido pela validacao de assinatura HMAC
-                            (ver payments.verify_webhook_signature)
+Mapa de autorização:
+    1. Público -> GET /products, GET /product/{id}
+    2. Cliente logado -> tudo em /cart, /checkout, /orders, /order/{id}
+    Vendedor (role >= 2) -> /seller/* e PATCH em /order/{id}/status
+    webhook do MP -> POST /checkout/webhook
 
-Todos os IDs de recurso na URL sao `UUID` (tipagem do Pydantic/FastAPI) --
-uma requisicao com um ID malformado nunca chega a virar uma query no
-banco, ela e rejeitada com 422 antes mesmo de entrar na funcao da rota.
+Todos os IDs de recurso na URL são UUID
 """
 
 from __future__ import annotations
@@ -51,9 +47,7 @@ from app.utils.security import AuthenticatedUser, limiter
 router = APIRouter(tags=["marketplace"])
 
 
-# =======================================================================
 # Produtos (feed publico)
-# =======================================================================
 @router.get("/products", response_model=ProductFeedPage)
 async def list_products(cursor: str | None = None, db: AsyncClient = Depends(get_db)):
     return await marketplace.list_products(db, cursor)
@@ -64,9 +58,7 @@ async def get_product(id: UUID, db: AsyncClient = Depends(get_db)):
     return await marketplace.get_product(db, id)
 
 
-# =======================================================================
 # Carrinho
-# =======================================================================
 @router.get("/cart", response_model=CartOut)
 async def get_cart(user: AuthenticatedUser = Depends(get_current_user), db: AsyncClient = Depends(get_db)):
     return await marketplace.get_cart(db, user.id)
@@ -126,9 +118,7 @@ async def check_coupon(
     return await marketplace.check_coupon(db, cod.strip().upper(), cart.subtotal)
 
 
-# =======================================================================
 # Checkout
-# =======================================================================
 @router.post("/checkout", response_model=CheckoutResponse)
 @limiter.limit("10/minute")
 async def checkout(
@@ -149,14 +139,11 @@ async def payment_webhook(
     x_signature: str | None = Header(default=None),
     x_request_id: str | None = Header(default=None),
 ):
-    """
-    Endpoint publico chamado pelo Mercado Pago. NAO tem Depends(get_current_user)
-    -- a autenticidade da chamada vem exclusivamente da assinatura HMAC.
-    """
+
+    # Endpoint publico chamado pelo Mercado Pago.
     data_id = request.query_params.get("data.id") or request.query_params.get("id")
 
     if not verify_webhook_signature(x_signature=x_signature, x_request_id=x_request_id, data_id=data_id):
-        # 401 generico -- nao entrega detalhe nenhum sobre o motivo da falha.
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Assinatura invalida.")
 
     from app.services.marketplace.payments import get_payment_status
@@ -170,9 +157,7 @@ async def payment_webhook(
     return {"received": True}
 
 
-# =======================================================================
 # Pedidos (cliente)
-# =======================================================================
 @router.get("/orders", response_model=list[OrderOut])
 async def list_orders(user: AuthenticatedUser = Depends(get_current_user), db: AsyncClient = Depends(get_db)):
     return await marketplace.list_orders(db, user.id)
@@ -199,10 +184,6 @@ async def update_order_status(
     seller: AuthenticatedUser = Depends(require_seller),
     db: AsyncClient = Depends(get_db),
 ):
-    """
-    Vendedor dono de algum item do pedido, ou admin (role >= 3) -- a
-    checagem fina de posse acontece em marketplace.update_order_status.
-    """
     return await marketplace.update_order_status(db, seller, id, body)
 
 
@@ -218,9 +199,7 @@ async def request_return(
     return await marketplace.create_return_request(db, user, id, body)
 
 
-# =======================================================================
 # Area do vendedor (somente role >= 2)
-# =======================================================================
 @router.get("/seller/products", response_model=list[ProductOut])
 async def list_seller_products(
     seller: AuthenticatedUser = Depends(require_seller), db: AsyncClient = Depends(get_db)
