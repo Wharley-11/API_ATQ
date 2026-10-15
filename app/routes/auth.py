@@ -1,5 +1,5 @@
 """
-app/routes/auth.py -- Autenticacao.
+app/routes/auth.py -- Autenticação.
 
 O que esse código está estruturado a fazer:
     1. Rate limiting; protege contra força bruta e credential stuffing

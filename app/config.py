@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import AsyncIterator, List
 
 from fastapi import FastAPI, Request
 from fastapi.templating import Jinja2Templates
@@ -81,6 +81,20 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
+
+    # --- Google Sheets & Drive ------------------------------------------
+    google_credentials_file: str = "credentials.json"
+    GOOGLE_SCOPES: List[str] = [
+        "https://www.googleapis.com/auth/spreadsheets",
+        "https://www.googleapis.com/auth/drive"
+    ]
+
+    # --- Propriedades de segurança - File ------------------------------
+    MAX_FILE_SIZE: int = 10 * 1024 * 1024 # 10MB
+    ALLOWED_EXTENSIONS: List[str] = ["pdf"]
+
+    # --- Cache ---------------------------------------------------------
+    CACHE_TTL: int = 3600 # 1 hora
 
     model_config = SettingsConfigDict(env_file=env, env_file_encoding="utf-8")
 

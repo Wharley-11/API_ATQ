@@ -190,7 +190,7 @@ _PASSWORD_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).{8,72}$")
 
 
 def is_strong_password(password: str) -> bool:
-    # Minimo 8 caracteres, pelo menos 1 letra e 1 numero. 
+    # Minimo 8 caracteres, pelo menos 1 letra e 1 numero. Adicionar: Minimo uma letra maiuscual
     return bool(_PASSWORD_RE.match(password))
 
 

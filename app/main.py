@@ -162,6 +162,15 @@ app.include_router(sheets.router)
 app.include_router(profile.router)
 app.include_router(marketplace.router)
 
+@app.get("/api/health")
+async def health_check():
+    return{
+        "status": "ok",
+        "service": "API // ATQ",
+        "version": "1.0.2-alpha",
+        "debug": settings.debug
+    }
+
 
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
