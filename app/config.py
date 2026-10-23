@@ -31,7 +31,7 @@ from typing import AsyncIterator, List
 
 from fastapi import FastAPI, Request
 from fastapi.templating import Jinja2Templates
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from supabase import AsyncClient, acreate_client
 
@@ -58,6 +58,13 @@ class Settings(BaseSettings):
     # Nunca use "*" em producao com credenciais -- liste os dominios reais
     # do app (ex.: o dominio do seu backend admin, se houver um painel web).
     cors_allowed_origins: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def include_atq_automacoes_origin(self) -> "Settings":
+        origin = "https://atqautomacoes.onrender.com"
+        if origin not in self.cors_allowed_origins:
+            self.cors_allowed_origins.append(origin)
+        return self
 
     # --- SEO / URL publica --------------------------------------------
     # Usada para montar a tag <Sitemap:> do robots.txt e o <loc> do
