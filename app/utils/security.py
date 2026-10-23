@@ -140,10 +140,15 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
             # sido desligado/banido - rejeita mesmo assim.
             raise _GENERIC_AUTH_ERROR
 
+    try:
+        role = {"customer": 1, "seller": 2, "admin": 3}[profile.get("role")]
+    except KeyError:
+        raise _GENERIC_AUTH_ERROR
+
     return AuthenticatedUser(
         id=user_id,
         email=payload.get("email"),
-        role=int(profile.get("role") or 1),
+        role=role,
         issued_at=issued_at,
     )
 

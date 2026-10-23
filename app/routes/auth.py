@@ -46,15 +46,18 @@ def _is_safe_redirect(url: str) -> bool:
     # Valida se uma URL é segura para redirecionamento (evita Open Redirect).
     if not url:
         return False
+
     parsed = urlparse(url)
-    # URLs relativas seguras (ex: "/login", "/app")
-    if not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//"):
+    # URLs relativas seguras (ex: "/login", "/app").
+    if not parsed.scheme and not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//"):
         return True
-    # URLs absolutas se a origem estiver explicitamente liberada em CORS
+
+    # URLs absolutas so entram como seguras se forem da mesma origem autorizada.
     if parsed.scheme in ("http", "https") and parsed.netloc:
         origin = f"{parsed.scheme}://{parsed.netloc}"
         if origin in settings.cors_allowed_origins:
             return True
+
     return False
 
 # Não sei mexer com cookies, fique a vontade IA, eu me rendo
@@ -226,7 +229,7 @@ async def confirm(
     if clean_type not in valid_types:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Tipo de confirmação inválido: '{type}'.",
+            detail=f"Tipo de confirmacao invalido: '{type}'.",
         )
 
     try:
@@ -245,7 +248,7 @@ async def confirm(
             detail="Não foi possivel verificar a conta com o token informado.",
         )
 
-    target_url = next if _is_safe_redirect(next) else "/auth/confirmed"
+    target_url = next if _is_safe_redirect(next) else "/login"
     is_secure = settings.environment == "production" or request.url.scheme == "https"
 
     # Se a requisicao solicitar explicitamente JSON
