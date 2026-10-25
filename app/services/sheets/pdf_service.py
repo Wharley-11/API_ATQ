@@ -122,10 +122,19 @@ class PDFService:
         return dd_extrated
 
 
-    def split_name_money(self, dd_extrated, case):    
-        dd_value_extrated = float(re.sub(r"[^\d\.\-+]", "", dd_extrated.split(case, 1)[1][2:].replace(",", ".")))
-        dd_name_extrated = dd_extrated.split(case, 1)[0]
-        return (dd_name_extrated, dd_value_extrated)
+    def split_name_money(self, dd_extrated, case):
+        name, value_raw = dd_extrated.split(case, 1)
+        value_str = re.sub(
+            r"[^\d\.\-+]", "", value_raw[2:].replace(",", ".")
+        )
+        if not value_str:
+            logger.warning(
+                "Valor não encontrado para a movimentação '%s'; usando 0.0",
+                case,
+            )
+            return (name, 0.0)
+
+        return (name, float(value_str))
 
     @staticmethod
     def _extract_type_and_name(name: str) -> Tuple[str, str]:

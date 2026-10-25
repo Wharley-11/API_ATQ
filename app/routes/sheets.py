@@ -240,13 +240,13 @@ async def process_preset(
         )
 
     except GoogleSheetsConnectionError as e:
-        logger.error("Conexão instável com os servidores do Google: ", e)
+        logger.error(f"Conexão instável com os servidores do Google: {e}")
         raise HTTPException(status_code=503, detail=str(e))
     except ValueError as e:
-        logger.error("Erro de validação: ", str(e))
+        logger.error(f"Erro de validação: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error("Erro no processamento: ", str(e))
+        logger.error(f"Erro no processamento: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/process-advanced")
