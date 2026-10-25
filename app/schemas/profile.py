@@ -11,6 +11,7 @@ e um `BaseModel` comum -- sem truques de `Form(...)` no `__init__`.
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
+from typing import Union
 
 
 class ProfileOut(BaseModel):
@@ -19,7 +20,7 @@ class ProfileOut(BaseModel):
     username: str
     curso: str | None = None
     avatar_url: str | None = None
-    role: int
+    role: Union[str, int]
 
 
 class ProfileUpdateRequest(BaseModel):
