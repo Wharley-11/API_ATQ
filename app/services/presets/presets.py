@@ -10,8 +10,8 @@ PRESETS = {
         },
         "saidas": {
             "start_row": 3,
-            "name_col": "E",   # Nome
-            "value_col": "G",  # Valor
+            "name_col": "F",   # Nome
+            "value_col": "H",  # Valor
             "date_col": "I"    # Data
         },
         "modo": 1
