@@ -61,9 +61,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def include_atq_automacoes_origin(self) -> "Settings":
-        origin = "https://atqautomacoes.onrender.com"
-        if origin not in self.cors_allowed_origins:
-            self.cors_allowed_origins.append(origin)
+        for origin in (
+            "https://atqautomacoes.onrender.com",
+            "http://localhost:8443",
+        ):
+            if origin not in self.cors_allowed_origins:
+                self.cors_allowed_origins.append(origin)
         return self
 
     # --- SEO / URL publica --------------------------------------------

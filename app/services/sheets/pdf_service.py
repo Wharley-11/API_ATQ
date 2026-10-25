@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from typing import List, Tuple, Dict, Any, Optional
 from PyPDF2 import PdfReader
 from io import BytesIO
@@ -7,7 +8,14 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Padrões regex
-PADRAO_DATA = re.compile(r"\d{2}\s(?:Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez),\s\d{4}")
+PADRAO_DATA = re.compile(
+    r"\d{1,2}\s+(?:Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez),\s+\d{4}",
+    re.IGNORECASE,
+)
+PADRAO_HORA = re.compile(r"^\d{1,2}:\d{2}\b")
+PADRAO_VALOR = re.compile(
+    r"(?P<valor>[+-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2}|\.\d{2}))\s*$"
+)
 CABECALHO_TABELA = "Data Hora Tipo de transação"
 
 # Tipos de transação reconhecidos
@@ -44,50 +52,190 @@ class PDFService:
 
     def extract_calendar(self, dados: List[str], limites_pagina: List[Tuple[int, int]]):
         data_por_item: List[Optional[str]] = [None] * len(dados)
-        calendar = []
-        indice_data = []
 
-        for inicio_pagina, fim_pagina in limites_pagina:
-            cabecalho_idx = [
-                i for i in range(inicio_pagina, fim_pagina)
-                if dados[i].strip().startswith(CABECALHO_TABELA)
-            ]
-            datas_idx = [
-                i for i in range(inicio_pagina, fim_pagina)
-                if PADRAO_DATA.fullmatch(dados[i].strip())
-            ]
+        for page_number, (inicio_pagina, fim_pagina) in enumerate(
+            limites_pagina, start=1
+        ):
+            page_lines = self._page_lines(dados, inicio_pagina, fim_pagina)
+            dates = self._page_dates(page_lines)
+            day_groups = self._group_page_transactions(page_lines)
 
-            if len(cabecalho_idx) != len(datas_idx):
-                logger.debug(f"Aviso: Divergência entre cabeçalhos ({len(cabecalho_idx)}) e datas ({len(datas_idx)}).")
+            if dates and len(dates) != len(day_groups):
+                raise ValueError(
+                    "Não foi possível associar as datas aos blocos de "
+                    f"transações da página {page_number}"
+                )
 
-            for pos, cab_idx in enumerate(cabecalho_idx):
-                if pos < len(datas_idx):
-                    data_str = dados[datas_idx[pos]].strip()
-                    calendar.append(data_str)
-                    indice_data.append(cab_idx)
-
-                    fim_sessao = cabecalho_idx[pos+1] if pos + 1 < len(cabecalho_idx) else fim_pagina
-                    for i in range(cab_idx, fim_sessao):
-                        data_por_item[i] = data_str
+            for date, transactions in zip(dates, day_groups):
+                for transaction in transactions:
+                    for source_index in transaction["source_indices"]:
+                        data_por_item[source_index] = date
 
         return data_por_item
 
     @staticmethod
-    def _split_name_money(texto: str):
-        for case in TIPOS_MOVIMENTO:
-            parts = texto.split(case, 1)
-            nome = parts[0].strip()
-            valor_raw = parts[1][2:] if len(parts[1]) > 2 else "0"
+    def _page_lines(
+        dados: List[str], inicio: int, fim: int
+    ) -> List[Tuple[int, str]]:
+        lines = []
+        for source_index in range(inicio, fim):
+            for line in dados[source_index].splitlines():
+                normalized_line = line.strip()
+                if normalized_line:
+                    lines.append((source_index, normalized_line))
+        return lines
 
-            valor_str = re.sub(r"[^\d\.\-+]", "", valor_raw.replace(",", "."))
+    @staticmethod
+    def _normalize_header_text(text: str) -> str:
+        decomposed = unicodedata.normalize("NFKD", text).casefold()
+        return "".join(
+            character
+            for character in decomposed
+            if not unicodedata.combining(character)
+        )
 
-            try:
-                valor = float(valor_str) if valor_str else 0.0
-                return nome, valor
-            except ValueError:
-                logger.warning(f"Erro ao converter valor: {valor_str}")
-                return nome, 0.0
-        raise ValueError(f"Nenhum movimento detectado em {texto}")
+    @classmethod
+    def _is_header_fragment(cls, text: str) -> bool:
+        normalized = cls._normalize_header_text(text).strip(" :()")
+        combined_header_prefix = cls._normalize_header_text(CABECALHO_TABELA)
+        if normalized in {
+            "data",
+            "hora",
+            "tipo de transacao",
+            "nome",
+            "detalhe",
+            "valor",
+            "valor r$",
+        }:
+            return True
+
+        if combined_header_prefix in normalized:
+            return True
+
+        return all(
+            label in normalized
+            for label in ("data", "hora", "transacao", "nome", "detalhe", "valor")
+        )
+
+    @classmethod
+    def _page_dates(cls, page_lines: List[Tuple[int, str]]) -> List[str]:
+        dates = []
+        line_index = 0
+
+        while line_index < len(page_lines):
+            line = page_lines[line_index][1]
+            if PADRAO_DATA.fullmatch(line):
+                dates.append(line)
+                line_index += 1
+                continue
+
+            for end_index in range(line_index + 1, min(line_index + 3, len(page_lines))):
+                candidate = " ".join(
+                    text for _, text in page_lines[line_index:end_index + 1]
+                )
+                if PADRAO_DATA.fullmatch(candidate):
+                    dates.append(candidate)
+                    line_index = end_index
+                    break
+            line_index += 1
+
+        return dates
+
+    @staticmethod
+    def _amount_match(text: str):
+        without_currency = re.sub(r"R\$\s*", "", text, flags=re.IGNORECASE)
+        return PADRAO_VALOR.search(without_currency)
+
+    @classmethod
+    def _group_page_transactions(
+        cls, page_lines: List[Tuple[int, str]]
+    ) -> List[List[Dict[str, Any]]]:
+        day_groups: List[List[Dict[str, Any]]] = []
+        day_transactions: List[Dict[str, Any]] = []
+        current_fragments: List[Tuple[int, str]] = []
+
+        def finish_transaction():
+            if not current_fragments:
+                return
+            day_transactions.append(
+                {
+                    "text": " ".join(text for _, text in current_fragments),
+                    "source_index": current_fragments[0][0],
+                    "source_indices": list(
+                        dict.fromkeys(index for index, _ in current_fragments)
+                    ),
+                }
+            )
+            current_fragments.clear()
+
+        def finish_day():
+            if day_transactions:
+                day_groups.append(list(day_transactions))
+                day_transactions.clear()
+
+        for source_index, line in page_lines:
+            if PADRAO_DATA.fullmatch(line) or cls._is_header_fragment(line):
+                continue
+
+            if line.casefold().startswith("saldo do dia"):
+                if current_fragments:
+                    raise ValueError(
+                        "Transação sem valor antes do saldo diário: "
+                        + " ".join(text for _, text in current_fragments)
+                    )
+                finish_day()
+                continue
+
+            if PADRAO_HORA.match(line):
+                if current_fragments:
+                    raise ValueError(
+                        "Transação sem valor antes da próxima transação: "
+                        + " ".join(text for _, text in current_fragments)
+                    )
+                current_fragments.append((source_index, line))
+            elif current_fragments:
+                current_fragments.append((source_index, line))
+
+            if current_fragments and cls._amount_match(line):
+                finish_transaction()
+
+        if current_fragments:
+            raise ValueError(
+                "Transação sem valor no fim da página: "
+                + " ".join(text for _, text in current_fragments)
+            )
+        finish_day()
+        return day_groups
+
+    @classmethod
+    def _group_transaction_fragments(
+        cls, dados: List[str]
+    ) -> List[Dict[str, Any]]:
+        lines = cls._page_lines(dados, 0, len(dados))
+        return [
+            transaction
+            for day_group in cls._group_page_transactions(lines)
+            for transaction in day_group
+        ]
+
+    @classmethod
+    def _extract_amount(cls, text: str) -> Tuple[float, str]:
+        without_currency = re.sub(r"R\$\s*", "", text, flags=re.IGNORECASE)
+        match = cls._amount_match(text)
+        if match is None:
+            raise ValueError(f"Valor monetário não encontrado em: {text}")
+
+        value_text = re.sub(r"\s", "", match.group("valor"))
+        if "," in value_text:
+            value_text = value_text.replace(".", "").replace(",", ".")
+
+        try:
+            value = float(value_text)
+        except ValueError as error:
+            raise ValueError(f"Valor monetário inválido em: {text}") from error
+
+        text_without_amount = without_currency[:match.start()].strip()
+        return value, text_without_amount
 
     def split_pix(self, dados):
         dd_extrated = []
@@ -123,18 +271,12 @@ class PDFService:
 
 
     def split_name_money(self, dd_extrated, case):
-        name, value_raw = dd_extrated.split(case, 1)
-        value_str = re.sub(
-            r"[^\d\.\-+]", "", value_raw[2:].replace(",", ".")
-        )
-        if not value_str:
-            logger.warning(
-                "Valor não encontrado para a movimentação '%s'; usando 0.0",
-                case,
-            )
-            return (name, 0.0)
+        parts = re.split(re.escape(case), dd_extrated, maxsplit=1, flags=re.IGNORECASE)
+        if len(parts) != 2:
+            raise ValueError(f"Movimento '{case}' não encontrado em: {dd_extrated}")
 
-        return (name, float(value_str))
+        value, _ = self._extract_amount(parts[1])
+        return parts[0], value
 
     @staticmethod
     def _extract_type_and_name(name: str) -> Tuple[str, str]:
@@ -176,27 +318,43 @@ class PDFService:
         ind_value_p, ind_value_n = [], []
         tipos_p, tipos_n = [], []
 
-        for idx, check in enumerate(dd_extrated):
-            item_date = date_por_item[idx] if (date_por_item and idx < len(date_por_item)) else ""
+        for transaction in self._group_transaction_fragments(dd_extrated):
+            idx = transaction["source_index"]
+            check = transaction["text"]
+            item_date = (
+                date_por_item[idx]
+                if date_por_item and idx < len(date_por_item)
+                else ""
+            )
 
-            if "Depósito de vendas" in check:
-                _, valor = self.split_name_money(check, "Depósito de vendas")
-                detalhe = check.split("Depósito de vendas", 1)[1]
-                nome = re.sub(r"\s*[+-]\s*[\d.,]+\s*$", "", detalhe).strip()
+            movement = next(
+                (
+                    movement
+                    for movement in TIPOS_MOVIMENTO
+                    if re.search(
+                        re.escape(movement), check, flags=re.IGNORECASE
+                    )
+                ),
+                None,
+            )
+            if movement is None:
+                raise ValueError(
+                    f"Movimento não reconhecido na transação: {check}"
+                )
+
+            nome_prefixo, valor = self.split_name_money(check, movement)
+            if movement.casefold() == "depósito de vendas".casefold():
+                movement_match = re.search(
+                    re.escape(movement), check, flags=re.IGNORECASE
+                )
+                detalhe = check[movement_match.end():]
+                _, nome = self._extract_amount(detalhe)
                 tipo = "Depósito de vendas"
             else:
-                movement = next(
-                    (
-                        movement
-                        for movement in TIPOS_MOVIMENTO
-                        if movement in check
-                    ),
-                    None,
-                )
-                if movement is None:
-                    continue
-                nome_prefixo, valor = self.split_name_money(check, movement)
                 tipo, nome = self._extract_type_and_name(nome_prefixo)
+
+            if not nome:
+                raise ValueError(f"Nome não encontrado na transação: {check}")
 
             if valor >= 0:
                 dd_name_extrated_p.append(nome)

@@ -4,7 +4,7 @@ from app.config import Settings
 
 
 class TestCors(unittest.TestCase):
-    def test_atq_automacoes_origin_is_allowed(self):
+    def test_default_origins_are_allowed(self):
         configured_origin = "https://admin.example.com"
         settings = Settings(
             database_url="https://database.example.com",
@@ -19,6 +19,7 @@ class TestCors(unittest.TestCase):
             "https://atqautomacoes.onrender.com",
             settings.cors_allowed_origins,
         )
+        self.assertIn("http://localhost:8443", settings.cors_allowed_origins)
 
 
 if __name__ == "__main__":
