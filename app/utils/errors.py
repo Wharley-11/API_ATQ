@@ -26,6 +26,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import templates
 
 logger = logging.getLogger("atq_api.errors")
+_unprocessed_status_value = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", status.HTTP_422_UNPROCESSABLE_ENTITY)
+UNPROCESSABLE_STATUS: int = int(_unprocessed_status_value) if _unprocessed_status_value is not None else status.HTTP_422_UNPROCESSABLE_ENTITY
 
 # prefixos que são html, são páginas p/ o navegador, nunca chamada de api
 _HTML_ROUTE_PREFIXES = ("/app", "/perfil")
@@ -56,7 +58,7 @@ _ERROR_COPY: dict[int, tuple[str, str]] = {
         "Página não encontrada",
         "O endereço que você tentou acessar não existe.",
     ),
-    status.HTTP_422_UNPROCESSABLE_ENTITY: (
+    UNPROCESSABLE_STATUS: (
         "Dados inválidos",
         "Alguns campos enviados não são válidos.",
     ),
@@ -91,24 +93,32 @@ def _render_html_error(request: Request, status_code: int, detail: str | None = 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     # Substitui o handler padrão do FastAPI para toda HTTPException
+    status_code: int = int(exc.status_code) if exc.status_code is not None else status.HTTP_500_INTERNAL_SERVER_ERROR
     if _wants_html(request):
         detail = exc.detail if isinstance(exc.detail, str) else None
-        return _render_html_error(request, exc.status_code, detail)
+        return _render_html_error(request, status_code, detail)
     return JSONResponse(
-        status_code=exc.status_code,
+        status_code=status_code,
         content={"detail": exc.detail},
         headers=getattr(exc, "headers", None),
     )
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    # Erros de validacao (422) sao inerentemente estruturados (lista de
-    # campos + motivo) -- mantemos sempre JSON. Nenhuma rota HTML deste
-    # projeto recebe corpo validado por Pydantic hoje; se isso mudar,
-    # revisite esta funcao. -- Recomendação da IA
+    # Pydantic v2 pode incluir objetos nao serializaveis em `ctx` (por
+    # exemplo ValueError). Retornamos somente os campos estruturados seguros.
+    errors = [
+        {
+            "type": error.get("type"),
+            "loc": error.get("loc"),
+            "msg": error.get("msg"),
+            "input": error.get("input"),
+        }
+        for error in exc.errors()
+    ]
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors()},
+        status_code=UNPROCESSABLE_STATUS,
+        content={"detail": errors},
     )
 
 

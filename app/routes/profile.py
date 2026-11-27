@@ -13,6 +13,8 @@ diretamente -- nunca de `app.main`.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from postgrest.exceptions import APIError
 from supabase import AsyncClient
@@ -23,6 +25,10 @@ from app.utils.deps import get_current_user
 from app.utils.security import AuthenticatedUser
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+
+
+def _as_profile_mapping(data: object | None) -> dict[str, Any]:
+    return data if isinstance(data, dict) else {}
 
 
 @router.get("/me", response_model=ProfileOut)
@@ -37,9 +43,10 @@ async def get_my_profile(
         .maybe_single()
         .execute()
     )
-    if not result.data:
+    profile_data = _as_profile_mapping(getattr(result, "data", None))
+    if not profile_data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Perfil nao encontrado.")
-    return ProfileOut(**result.data)
+    return ProfileOut(**profile_data)
 
 
 @router.patch("/me", response_model=ProfileOut)

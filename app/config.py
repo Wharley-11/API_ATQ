@@ -35,6 +35,8 @@ from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from supabase import AsyncClient, acreate_client
 
+from app.utils.cache import CacheStore, create_cache
+
 env = os.path.abspath(".env")
 
 templates = Jinja2Templates(directory="app/templates/html")
@@ -105,11 +107,13 @@ class Settings(BaseSettings):
 
     # --- Cache ---------------------------------------------------------
     CACHE_TTL: int = 3600 # 1 hora
+    redis_url: str = ""
+    public_catalog_cache_ttl_seconds: int = Field(default=30, ge=1, le=300)
 
     model_config = SettingsConfigDict(env_file=env, env_file_encoding="utf-8")
 
 
-settings = Settings()
+settings = Settings()  # type: ignore[call-arg]
 
 
 # --------------------------------------------------------------------------
@@ -119,7 +123,11 @@ settings = Settings()
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.supabase = await acreate_client(settings.database_url, settings.supabase_key)
     app.state.supabase_admin = await acreate_client(settings.database_url, settings.supabase_secret_key)
-    yield
+    app.state.cache = create_cache(settings.redis_url, settings.environment)
+    try:
+        yield
+    finally:
+        await app.state.cache.close()
     # Nada a fechar explicitamente: o AsyncClient do supabase-py usa httpx
     # internamente e nao expoe um close() publico estavel na versao atual;
     # as conexoes sao recicladas pelo pool do processo ao encerrar.
@@ -133,3 +141,7 @@ def get_db(request: Request) -> AsyncClient:
 def get_admin_db(request: Request) -> AsyncClient:
     """Client Supabase com a service_role key (ignora RLS). Uso restrito."""
     return request.app.state.supabase_admin
+
+
+def get_cache(request: Request) -> CacheStore:
+    return request.app.state.cache

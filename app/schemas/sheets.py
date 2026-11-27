@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional
 from datetime import datetime
 
@@ -11,16 +11,17 @@ class Transaction(BaseModel):
     nome: Optional[str] = Field(None, description="Nome da pessoa/empresa")
     data: Optional[str] = Field(None, description="Data da transação")
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "tipo": "Pix",
                 "status": "Aprovada",
                 "valor": 150.50,
                 "nome": "João Silva",
-                "data": "19 Set, 2026"
+                "data": "19 Set, 2026",
             }
         }
+    )
 
 
 class ProcessResult(BaseModel):
@@ -30,8 +31,8 @@ class ProcessResult(BaseModel):
     transactions_count: int = Field(..., description="Total de transações extraídas")
     data: Optional[List[Transaction]] = Field(None, description="Lista de transações")
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "success": True,
                 "message": "Dados extraídos com sucesso",
@@ -42,11 +43,12 @@ class ProcessResult(BaseModel):
                         "status": "Aprovada",
                         "valor": 100.00,
                         "nome": "Cliente X",
-                        "data": "19 Set, 2026"
+                        "data": "19 Set, 2026",
                     }
-                ]
+                ],
             }
         }
+    )
 
 
 class SyncRequest(BaseModel):

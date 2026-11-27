@@ -30,6 +30,9 @@ _CALCULATE_URL = f"{_MELHOR_ENVIO_BASE}/api/v2/me/shipment/calculate"
 
 # CEP de origem da loja/estoque -- ajuste para o CEP real do remetente.
 ORIGIN_CEP = "01310-100"
+UNPROCESSABLE_STATUS = int(
+    getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", status.HTTP_422_UNPROCESSABLE_ENTITY)
+)
 
 
 async def lookup_cep_address(cep: str) -> str | None:
@@ -43,7 +46,7 @@ async def lookup_cep_address(cep: str) -> str | None:
 
     data = response.json()
     if data.get("erro"):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CEP nao encontrado.")
+        raise HTTPException(status_code=UNPROCESSABLE_STATUS, detail="CEP nao encontrado.")
 
     parts = [p for p in (data.get("logradouro"), data.get("bairro")) if p]
     city_state = f"{data.get('localidade', '')}/{data.get('uf', '')}"

@@ -40,6 +40,7 @@ NOTA SOBRE O HEADER "Server" (fingerprinting):
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, cast
 
 from dotenv import load_dotenv
 
@@ -71,14 +72,14 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, cast(Any, _rate_limit_exceeded_handler))
 
 # ── Handlers globais de erro ──────────────────────────────────────────
 # Ordem de registro nao importa (Starlette resolve pelo tipo mais
 # especifico da excecao, nao pela ordem de `add_exception_handler`).
-app.add_exception_handler(StarletteHTTPException, http_exception_handler)
-app.add_exception_handler(RequestValidationError, validation_exception_handler)
-app.add_exception_handler(Exception, unhandled_exception_handler)
+app.add_exception_handler(StarletteHTTPException, cast(Any, http_exception_handler))
+app.add_exception_handler(RequestValidationError, cast(Any, validation_exception_handler))
+app.add_exception_handler(Exception, cast(Any, unhandled_exception_handler))
 
 app.add_middleware(
     CORSMiddleware,

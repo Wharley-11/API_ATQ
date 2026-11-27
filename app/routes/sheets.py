@@ -116,7 +116,7 @@ PDF_TYPES = {
     2: "Relatório de Vendas Infinite Pay",
 }
 
-@router.get("/pdf-types", status_code=status.HTTP_201_CREATED)
+@router.get("/pdf-types")
 async def get_pdf_types() -> List[dict]:
     return [{"id": pdf_type, "label": label} for pdf_type, label in PDF_TYPES.items()]
 

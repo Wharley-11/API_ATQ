@@ -67,3 +67,4 @@ yarl==1.24.2
 # depois `pip freeze` para travar a versao testada no seu ambiente.
 slowapi
 mercadopago
+redis>=5.2,<7

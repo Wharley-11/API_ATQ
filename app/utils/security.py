@@ -40,9 +40,17 @@ from supabase import AsyncClient
 
 from app.config import settings
 
-# Rate limiting (proteção contra brute force / credential stuffing / abuso)
-# Chave por ip. Configurar "X-Forwarded-For" corretamente no proxy p/ o ip real chegar aqiu
-limiter = Limiter(key_func=get_remote_address)
+
+def _as_dict(value: object | None) -> dict[str, object]:
+    return value if isinstance(value, dict) else {}
+
+# Rate limiting (proteção contra brute force / credential stuffing / abuso).
+# Em produção, configure REDIS_URL para compartilhar limites entre workers.
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=settings.redis_url or "memory://",
+    in_memory_fallback_enabled=bool(settings.redis_url),
+)
 
 
 # Verificacao de JWT local (JWKS moderno, com fallback HS256 legado)
@@ -113,9 +121,12 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
 
     user_id = payload.get("sub")
     issued_at_ts = payload.get("iat")
-    if not user_id or issued_at_ts is None:
+    if not isinstance(user_id, str) or issued_at_ts is None:
         raise _GENERIC_AUTH_ERROR
-    issued_at = datetime.fromtimestamp(issued_at_ts, tz=timezone.utc)
+
+    if not isinstance(issued_at_ts, (int, float)):
+        raise _GENERIC_AUTH_ERROR
+    issued_at = datetime.fromtimestamp(float(issued_at_ts), tz=timezone.utc)
 
     try:
         result = (
@@ -128,26 +139,31 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
     except APIError:
         raise _GENERIC_AUTH_ERROR
 
-    profile = result.data
+    profile = _as_dict(getattr(result, "data", None))
     if not profile:
         raise _GENERIC_AUTH_ERROR
 
     valid_after = profile.get("tokens_valid_after")
-    if valid_after:
+    if isinstance(valid_after, str) and valid_after:
         valid_after_dt = datetime.fromisoformat(valid_after.replace("Z", "+00:00"))
         if issued_at < valid_after_dt:
             # Token assinado corretamente, mas emitido antes do usuario ter
             # sido desligado/banido - rejeita mesmo assim.
             raise _GENERIC_AUTH_ERROR
 
+    role_name = profile.get("role")
+    if not isinstance(role_name, str):
+        raise _GENERIC_AUTH_ERROR
+
     try:
-        role = {"customer": 1, "seller": 2, "admin": 3}[profile.get("role")]
+        role = {"customer": 1, "seller": 2, "admin": 3}[role_name]
     except KeyError:
         raise _GENERIC_AUTH_ERROR
 
+    email = payload.get("email")
     return AuthenticatedUser(
         id=user_id,
-        email=payload.get("email"),
+        email=email if isinstance(email, str) else None,
         role=role,
         issued_at=issued_at,
     )

@@ -107,6 +107,14 @@ def _session_to_token_response(session, user_id: str, display_name: str) -> Toke
     )
 
 
+def _profile_name(profile_data: object | None, fallback: str) -> str:
+    if isinstance(profile_data, dict):
+        name = profile_data.get("name")
+        if isinstance(name, str) and name.strip():
+            return name
+    return fallback
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/minute")
 async def register(
@@ -178,7 +186,8 @@ async def login(request: Request, credentials: UserLoginSchema, db: AsyncClient 
         .maybe_single()
         .execute()
     )
-    display_name = (profile.data or {}).get("name", credentials.email)
+    profile_data = profile.data if isinstance(profile, object) and getattr(profile, "data", None) is not None else None
+    display_name = _profile_name(profile_data, credentials.email)
 
     return _session_to_token_response(result.session, result.user.id, display_name)
 
@@ -197,7 +206,8 @@ async def refresh(request: Request, body: RefreshTokenSchema, db: AsyncClient = 
     profile = (
         await db.table("profiles").select("name").eq("id", result.user.id).maybe_single().execute()
     )
-    display_name = (profile.data or {}).get("name", result.user.email or "")
+    profile_data = getattr(profile, "data", None)
+    display_name = _profile_name(profile_data, result.user.email or "")
 
     return _session_to_token_response(result.session, result.user.id, display_name)
 
@@ -263,7 +273,7 @@ async def confirm(
                 .maybe_single()
                 .execute()
             )
-            display_name = (profile.data or {}).get("name", auth_response.user.email or "")
+            display_name = _profile_name(getattr(profile, "data", None), auth_response.user.email or "")
 
         data = (
             _session_to_token_response(auth_response.session, auth_response.user.id, display_name).model_dump()

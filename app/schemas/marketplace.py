@@ -23,10 +23,10 @@ Decisoes de modelagem que valem explicar:
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
 
 from app.utils.security import COUPON_CODE_RE, normalize_cep
 
@@ -150,10 +150,102 @@ class CouponCheckResponse(BaseModel):
 # ---------------------------------------------------------------------
 # Checkout
 # ---------------------------------------------------------------------
+class CardCheckoutPayment(BaseModel):
+    """Cartao tokenizado por MercadoPago.js; nunca enviar numero/CVV ao backend."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    method: Literal["credit_card", "debit_card"]
+    payment_method_id: str = Field(min_length=1, max_length=64)
+    token: str = Field(
+        min_length=1,
+        max_length=512,
+        repr=False,
+        description="Token de uso unico gerado pelo Card Payment Brick/MercadoPago.js.",
+    )
+    installments: int = Field(default=1, ge=1, le=24)
+
+
+class PixCheckoutPayment(BaseModel):
+    method: Literal["pix"]
+
+
+class CheckoutPayerIdentification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["CPF", "CNPJ"]
+    number: str = Field(min_length=11, max_length=14, pattern=r"^[0-9]+$")
+
+    @field_validator("number")
+    @classmethod
+    def _validate_document_length(cls, value: str, info: ValidationInfo) -> str:
+        expected_length = 11 if info.data.get("type") == "CPF" else 14
+        if len(value) != expected_length:
+            raise ValueError("O documento deve ter a quantidade de digitos correspondente ao tipo.")
+        return value
+
+
+class CheckoutPayerAddress(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    street_name: str = Field(min_length=1, max_length=160)
+    street_number: str = Field(min_length=1, max_length=32)
+    zip_code: str = Field(min_length=8, max_length=9)
+    neighborhood: str = Field(min_length=1, max_length=120)
+    city: str = Field(min_length=1, max_length=120)
+    state: str = Field(min_length=2, max_length=2, pattern=r"^[A-Za-z]{2}$")
+    complement: str | None = Field(default=None, max_length=120)
+
+    @field_validator("zip_code")
+    @classmethod
+    def _normalize_zip_code(cls, value: str) -> str:
+        normalized = value.replace("-", "").strip()
+        if len(normalized) != 8 or not normalized.isdigit():
+            raise ValueError("CEP do pagador invalido.")
+        return normalized
+
+
+class CheckoutPayer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    first_name: str | None = Field(default=None, max_length=120)
+    last_name: str | None = Field(default=None, max_length=120)
+    identification: CheckoutPayerIdentification | None = None
+    address: CheckoutPayerAddress | None = None
+
+
+CheckoutPayment = Annotated[
+    CardCheckoutPayment | PixCheckoutPayment,
+    Field(discriminator="method"),
+]
+
+
 class CheckoutRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "destination_cep": "01001-000",
+                    "shipping_service": "PAC",
+                    "payment": {"method": "pix"},
+                    "payer": {
+                        "email": "comprador-teste@example.com",
+                        "first_name": "APRO",
+                    },
+                }
+            ]
+        }
+    )
+
     destination_cep: str
-    shipping_service: str  # service_name escolhido a partir da cotacao
+    shipping_service: str = Field(
+        description="Nome exato de uma modalidade retornada por POST /cart/shipping."
+    )
     coupon_code: str | None = Field(default=None, max_length=32)
+    payment: CheckoutPayment
+    payer: CheckoutPayer
 
     @field_validator("destination_cep")
     @classmethod
@@ -170,12 +262,31 @@ class CheckoutRequest(BaseModel):
             raise ValueError("Codigo de cupom invalido.")
         return value
 
-
 class CheckoutResponse(BaseModel):
     order_id: UUID
     total: Money
-    payment_checkout_url: str  # init_point do Mercado Pago
-    payment_preference_id: str
+    mercadopago_order_id: str
+    payment_status: str
+    payment_status_detail: str | None = None
+    payment_method: str
+    transaction_id: str | None = None
+    qr_code: str | None = None
+    qr_code_base64: str | None = None
+    ticket_url: str | None = None
+    transaction_security_url: str | None = None
+
+
+class CheckoutPaymentStatusOut(BaseModel):
+    order_id: UUID
+    mercadopago_order_id: str
+    payment_status: str
+    payment_status_detail: str | None = None
+    payment_method: str | None = None
+    transaction_id: str | None = None
+    qr_code: str | None = None
+    qr_code_base64: str | None = None
+    ticket_url: str | None = None
+    transaction_security_url: str | None = None
 
 
 # ---------------------------------------------------------------------
@@ -199,6 +310,14 @@ class OrderOut(BaseModel):
     total: Money
     shipping_price: Money
     destination_cep: str
+    tracking_code: str | None = None
+    created_at: str
+    items: list[OrderItemOut]
+
+
+class SellerOrderOut(BaseModel):
+    id: UUID
+    status: OrderStatus
     tracking_code: str | None = None
     created_at: str
     items: list[OrderItemOut]

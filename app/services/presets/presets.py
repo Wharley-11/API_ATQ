@@ -12,7 +12,7 @@ PRESETS = {
             "start_row": 3,
             "name_col": "F",   # Nome
             "value_col": "H",  # Valor
-            "date_col": "I"    # Data
+            "date_col": "I39"    # Data
         },
         "modo": 1
     },
