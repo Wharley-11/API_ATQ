@@ -1,7 +1,7 @@
 from fastapi import FastAPI, APIRouter, status, Depends, HTTPException, File, UploadFile, Query, Form
 from typing import List, Optional
 import logging
-import json 
+import json
 import re
 
 from app.services.sheets.sheets_service import GoogleSheetsConnectionError, SheetsService
@@ -107,7 +107,7 @@ def extract_sales_report_transactions(pdf_content: bytes) -> List[dict]:
     )
 
 
-@router.post("/presets", status_code=status.HTTP_201_CREATED) #sheets_pdf_fuction
+@router.post("/presets", status_code=status.HTTP_201_CREATED)
 async def get_presets():
     return list(PRESETS.keys())
 
@@ -128,13 +128,13 @@ async def process_preset(
     user: AuthenticatedUser = Depends(require_role(3))
 ) -> ProcessResult:
     try:
-        # Validar preset
+
         if preset_name not in PRESETS:
             raise ValueError(f"Preset não encontrado: {preset_name}")
 
         preset_config = PRESETS[preset_name]
 
-        # Ler arquivo PDF em memória
+
         pdf_content = await file.read()
         if not pdf_content:
             raise ValueError("Arquivo PDF vazio")
@@ -142,9 +142,9 @@ async def process_preset(
         if pdf_type == 1:
             reader = pdf_service.extract_dados_from_file(pdf_content)
             dados, limites_pagina = pdf_service.extract_dados(reader)
-            
+
             data_por_item = pdf_service.extract_calendar(dados, limites_pagina)
-            
+
             entradas, saidas = pdf_service.process_statement_transactions(
                 dados, data_por_item
             )
@@ -155,22 +155,22 @@ async def process_preset(
             saidas = [transaction for transaction in transacoes if transaction["valor"] < 0]
         else:
             raise ValueError(f"Tipo de PDF não suportado: {pdf_type}")
-        
+
         if pdf_type == 1:
             transacoes = entradas + saidas
         if not transacoes:
             raise ValueError("Nenhuma transação reconhecida no PDF")
 
-        # Sincronizar com Google Sheets
+
         sheet_id = preset_config["sheet_id"]
         worksheet_name = preset_config["worksheet_name"]
 
-        # Selecionar a estratégia de escrita pelo modo definido no preset.
+
         modo = preset_config.get("modo")
         if modo == 2:
-            # Padrão Pida/Calourada
+
             combined_config = preset_config["combined"]
-            
+
             success = sheets_service.sync_data_combined(
                 sheet_id=sheet_id,
                 worksheet_name=worksheet_name,
@@ -182,11 +182,11 @@ async def process_preset(
                 value_col_saidas=combined_config.get("value_col_saidas", "M")
             )
         elif modo == 1:
-            # Padrão Planilha Geral (entradas/saídas separadas)
+
             entradas_config = preset_config.get("entradas", {})
             saidas_config = preset_config.get("saidas", {})
 
-            # Sincronizar entradas
+
             if entradas:
                 success_entradas = sheets_service.sync_data(
                     sheet_id=sheet_id,
@@ -200,7 +200,7 @@ async def process_preset(
             else:
                 success_entradas = True
 
-            # Sincronizar saídas
+
             if success_entradas and saidas:
                 success_saidas = sheets_service.sync_data(
                     sheet_id=sheet_id,
@@ -291,17 +291,17 @@ async def process_advanced(
             configured_columns.add(column)
             configs_by_category[category].setdefault(field, []).append(column)
 
-        # Validar parâmetros
+
         if not sheet_id or not worksheet_name or not pdf_type:
             raise ValueError("sheet_id, worksheet_name e pdf_type são obrigatórios")
         effective_start_row = start_row if start_row is not None else 3
 
-        # Ler arquivo PDF
+
         pdf_content = await file.read()
         if not pdf_content:
             raise ValueError("Arquivo PDF vazio")
 
-        # Extrair dados
+
         if pdf_type == 1:
             transactions = pdf_service.extract_transactions(pdf_content, pdf_type)
         elif pdf_type == 2:
@@ -312,7 +312,7 @@ async def process_advanced(
         if not transactions:
             raise ValueError("Nenhuma transação extraída do PDF")
 
-        # Separar em entradas/saídas
+
         entradas = [t for t in transactions if t.get("valor", 0) > 0]
         saidas = [t for t in transactions if t.get("valor", 0) < 0]
 
@@ -378,11 +378,11 @@ async def process_advanced(
 async def get_transactions(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
     """
     Retorna transações em cache (última extração)
-    
+
     Args:
         limit: Número máximo de registros (1-500)
         offset: Deslocamento
-        
+
     Returns:
         Lista de transações
     """

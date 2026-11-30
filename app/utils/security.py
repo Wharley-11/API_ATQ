@@ -8,7 +8,7 @@ app/utils/security.py Função: núcleo de segurança e performance de auth.py
     novos métodos de segurança adotados:
     1. Access tokens possuem vida curta (configurar no supabase p/ 30min)
     Refresh token (possui vida longa) é revogado instantaneamente no logout,
-    o que impede a renovação, mas o acess token (já emitido) continua válido 
+    o que impede a renovação, mas o acess token (já emitido) continua válido
     até expirar.
     Caso aconteça um usuário ser banido, no banco de dados há a coluna
     tokens_valid_after (timestamp). Cada request, depois da validação da
@@ -44,8 +44,8 @@ from app.config import settings
 def _as_dict(value: object | None) -> dict[str, object]:
     return value if isinstance(value, dict) else {}
 
-# Rate limiting (proteção contra brute force / credential stuffing / abuso).
-# Em produção, configure REDIS_URL para compartilhar limites entre workers.
+
+
 limiter = Limiter(
     key_func=get_remote_address,
     storage_uri=settings.redis_url or "memory://",
@@ -53,14 +53,14 @@ limiter = Limiter(
 )
 
 
-# Verificacao de JWT local (JWKS moderno, com fallback HS256 legado)
+
 ALLOWED_ALGORITHMS = ["RS256", "ES256", "HS256"]
 JWT_AUDIENCE = "authenticated"
 
 _jwks_url = f"{settings.database_url}/auth/v1/.well-known/jwks.json"
-# cache_jwk_set=True: guarda o JWKS inteiro em memoria por "lifespan"
-# segundos, evitando bater na rede a cada request (so refaz o fetch quando
-# o cache expira). explicar na doc a importância disso 
+
+
+
 _jwks_client = jwt.PyJWKClient(_jwks_url, cache_jwk_set=True, lifespan=300)
 
 
@@ -76,9 +76,9 @@ def _decode_jwt(token: str) -> dict:
             settings.supabase_jwt_secret,
             algorithms=["HS256"],
             audience=JWT_AUDIENCE,
-        ) # Sugestões da IA
+        )
 
-    # Chaves assimetricas publicadas via JWKS.
+
     signing_key = _jwks_client.get_signing_key_from_jwt(token)
     return jwt.decode(
         token,
@@ -90,7 +90,7 @@ def _decode_jwt(token: str) -> dict:
 
 @dataclass(frozen=True, slots=True)
 class AuthenticatedUser:
-    #Identidade validada de quem fez a requisicao.
+
 
     id: str
     email: str | None
@@ -147,8 +147,8 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
     if isinstance(valid_after, str) and valid_after:
         valid_after_dt = datetime.fromisoformat(valid_after.replace("Z", "+00:00"))
         if issued_at < valid_after_dt:
-            # Token assinado corretamente, mas emitido antes do usuario ter
-            # sido desligado/banido - rejeita mesmo assim.
+
+
             raise _GENERIC_AUTH_ERROR
 
     role_name = profile.get("role")
@@ -173,7 +173,7 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
     Com a criação da página de email de confirmação, /auth/confirmed/,
     para impedir que qualquer uma acesse digitando a url, a "proteção" vêm
     por meio de um token HMAC de vida curta, anexado junto com a url de redirecionamento
-    do email - isso porque o supabase pode não fazer login automático, testar depois 
+    do email - isso porque o supabase pode não fazer login automático, testar depois
     com login automático, mas por vias das dúvidas, manter dessa forma.
 
     O HMAC simples serve apenas para esse controle, logo não carrega nenhum dado
@@ -181,18 +181,18 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
 """
 
 _CONFIRM_PAGE_KEY = hashlib.sha256(f"confirm-page:{settings.supabase_secret_key}".encode()).digest()
-_CONFIRM_PAGE_TOKEN_MAX_AGE = 300  # 5 minutos, talvez mudar?
+_CONFIRM_PAGE_TOKEN_MAX_AGE = 300
 
 
 def make_confirm_page_token() -> str:
-    #Gera o token de vida curta para /auth/confirmed
+
     issued_at = str(int(time.time()))
     signature = hmac.new(_CONFIRM_PAGE_KEY, issued_at.encode(), hashlib.sha256).hexdigest()
     return f"{issued_at}.{signature}"
 
 
 def verify_confirm_page_token(token: str | None) -> bool:
-    # Valida assinatura e expiração do token
+
     if not token or "." not in token:
         return False
     issued_at, _, signature = token.partition(".")
@@ -205,17 +205,17 @@ def verify_confirm_page_token(token: str | None) -> bool:
     return 0 <= age_seconds <= _CONFIRM_PAGE_TOKEN_MAX_AGE
 
 
-# Politica de senha (usada nos schemas de auth)
+
 
 _PASSWORD_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).{8,72}$")
 
 
 def is_strong_password(password: str) -> bool:
-    # Minimo 8 caracteres, pelo menos 1 letra e 1 numero. Adicionar: Minimo uma letra maiuscual
+
     return bool(_PASSWORD_RE.match(password))
 
 
-# Validadores usados em vários schemas do marketplace
+
 CEP_RE = re.compile(r"^\d{5}-?\d{3}$")
 COUPON_CODE_RE = re.compile(r"^[A-Z0-9_-]{3,32}$")
 

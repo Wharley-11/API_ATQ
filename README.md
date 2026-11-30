@@ -1,105 +1,237 @@
-Para iniciar: uvicorn app.main:app --reload
-P/ testes login/cadastro: http://127.0.0.1:8000/docs
+# ATQ API
 
-## Cache e limites de requisição
+API REST da plataforma ATQ/Alcateia, construída com FastAPI, Pydantic e
+Supabase. O backend reúne autenticação e perfis, marketplace e checkout,
+processamento de extratos PDF para Google Sheets, páginas públicas e um worker
+separado para reembolsos de pagamentos tardios.
 
-Configure `REDIS_URL` para compartilhar o cache do catálogo público e os
-limites do SlowAPI entre processos/workers. Em desenvolvimento, sem essa
-variável, o cache usa memória local; em produção ele fica desabilitado até
-Redis ser configurado, e os limites permanecem locais a cada worker.
-`PUBLIC_CATALOG_CACHE_TTL_SECONDS` define o TTL do catálogo (1 a 300
-segundos; padrão 30). Carrinho, perfil e pedidos não são armazenados em cache.
+> **Estado do frontend:** `/app` serve uma prévia React compilada quando
+> `frontend/dist` existe. Essa prévia ainda não é o cliente real do checkout;
+> os fluxos de compra descritos aqui são implementados pelo backend e podem ser
+> exercitados pelo Swagger.
 
-Alterações de produtos e baixa de estoque invalidam a tag pública do catálogo.
-Os endpoints de catálogo e operações de maior custo têm limites por IP. Como
-esta API usa Supabase/PostgREST, as projeções explícitas e relações embutidas
-substituem carregamento ORM; consultas com vários IDs usam filtros `IN` em vez
-de consultas repetidas por item.
+## Índice
 
-/routes/profile.py - definir html
+- [Visão geral](#visão-geral)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Preparar e executar](#preparar-e-executar)
+- [Configuração](#configuração)
+- [API HTTP](#api-http)
+- [Autenticação e autorização](#autenticação-e-autorização)
+- [Marketplace e checkout](#marketplace-e-checkout)
+- [Processamento de PDFs e Google Sheets](#processamento-de-pdfs-e-google-sheets)
+- [Banco de dados e migrations](#banco-de-dados-e-migrations)
+- [Testes](#testes)
+- [Guias por seção](#guias-por-seção)
 
-melhorar os loggers:
-DEBUG: Para informações detalhadas de diagnóstico. Desligado em produção. (Ideal para o seu exemplo de divergência de índices).
+## Visão geral
 
-INFO: Para eventos importantes de alto nível (ex: "Usuário X realizou login com sucesso", "Iniciando processamento da planilha Y"). Não exagere na quantidade por requisição.
+- **FastAPI** publica os endpoints e o contrato OpenAPI em `/docs` e
+  `/openapi.json`.
+- **Supabase Auth/PostgREST** gerencia contas e persiste perfis, catálogo,
+  carrinhos, pedidos e histórico. A API usa clientes assíncronos inicializados
+  no ciclo de vida da aplicação.
+- **Mercado Pago Orders API** cria e consulta pagamentos por cartão tokenizado
+  ou Pix. Webhooks assinados atualizam o pedido; o total é sempre recalculado
+  no servidor.
+- **Melhor Envio** e **ViaCEP** fornecem cotações e validação/enriquecimento
+  de CEP.
+- **PyPDF2 e Google Sheets** extraem transações de PDFs e sincronizam os
+  resultados com planilhas autorizadas.
+- **Redis** é opcional para compartilhar cache do catálogo e limites entre
+  workers. Sem Redis, o cache é local em desenvolvimento e desabilitado em
+  produção.
 
-WARNING / ERROR: Para situações anormais que precisam de atenção (ex: falhas de conexão com banco, dados corrompidos).
+## Estrutura do projeto
 
-## Reserva de estoque e reembolsos tardios
+```text
+app/
+  main.py                 inicialização, middleware, handlers e montagem das rotas
+  config.py               settings, clients Supabase e cache no lifespan
+  routes/                 endpoints HTTP
+  schemas/                contratos e validação Pydantic
+  services/               regras de negócio e integrações externas
+  templates/              HTML, CSS e JavaScript servidos pelo backend
+  utils/                  autenticação, dependências, erros e cache
+db/                       scripts SQL de migrations do Supabase
+frontend/                 aplicação React de prévia, fora do escopo desta API
+tests/                    testes automatizados do backend e das migrations
+```
 
-Antes de habilitar o checkout com reserva de estoque, aplique `db/add_to_cart_atomic.sql`
-e depois `db/checkout_stock_reservations.sql` no projeto Supabase. O checkout
-reserva o estoque antes de criar a preferência de pagamento. Reservas expiram
-após 30 minutos; aprovações recebidas depois desse prazo são persistidas para
-reembolso integral.
+O diretório `app/models/` está reservado, mas atualmente não contém modelos.
+As consultas ao banco são feitas por Supabase/PostgREST, não por ORM. Os guias
+em cada seção descrevem os módulos e responsabilidades:
+[app](app/README.md), [rotas](app/routes/README.md),
+[schemas](app/schemas/README.md), [serviços](app/services/README.md),
+[utilitários](app/utils/README.md), [templates](app/templates/README.md),
+[testes](tests/README.md) e [migrations](db/README.md).
 
-Execute o worker de reembolsos como um processo separado da API:
+## Preparar e executar
+
+Requer Python 3.10 ou superior. A partir da raiz:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Crie um `.env` na raiz com as variáveis obrigatórias indicadas em
+[Configuração](#configuração). Inicie a API:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+Endereços locais:
+
+| Recurso | URL |
+|---|---|
+| Swagger / OpenAPI interativo | `http://127.0.0.1:8000/docs` |
+| ReDoc | `http://127.0.0.1:8000/redoc` |
+| Health check | `http://127.0.0.1:8000/api/health` |
+| Página pública | `http://127.0.0.1:8000/` |
+| Prévia React (se compilada) | `http://127.0.0.1:8000/app` |
+
+O processo de reembolsos tardios é independente da API e deve usar as mesmas
+variáveis de ambiente:
 
 ```powershell
 python -m app.services.marketplace.refund_worker
 ```
 
-O processo precisa das mesmas configurações de conexão Supabase com `service_role`
-e do token do Mercado Pago usados pela API. Mantenha-o ativo e monitore seus logs:
-após 10 tentativas sem sucesso, o reembolso fica em `manual_review` e exige
-tratamento operacional.
+## Configuração
 
-## Checkout Transparente Mercado Pago (Orders API)
+As configurações são carregadas do `.env` da raiz e também podem ser fornecidas
+como variáveis de ambiente. Não versione o `.env`, chaves de serviço,
+credenciais de pagamento ou o arquivo de credenciais Google.
 
-O checkout da API usa a Orders API do Mercado Pago em modo `automatic`.
-O frontend `/app` continua sendo apenas uma preview visual: nao coleta
-credenciais, nao tokeniza cartoes e nao participa do checkout.
+| Variável | Obrigatória | Finalidade |
+|---|---:|---|
+| `DATABASE_URL` | Sim | URL do projeto Supabase. |
+| `SUPABASE_KEY` | Sim | Chave anon/publishable usada pelo client sujeito a RLS. |
+| `SUPABASE_SECRET_KEY` | Sim | `service_role`, somente no backend para operações privilegiadas. |
+| `SUPABASE_JWT_SECRET` | Não | Segredo HS256 legado. Vazio usa as chaves públicas JWKS do Supabase. |
+| `ENVIRONMENT` | Não | `development` por padrão; `production` ativa HSTS e muda o cache sem Redis. |
+| `DEBUG` | Não | Flag de diagnóstico exposta no health check. |
+| `CORS_ALLOWED_ORIGINS` | Não | Lista JSON de origens adicionais, por exemplo `["https://app.example.com"]`. A API também inclui origens configuradas no código. |
+| `PUBLIC_BASE_URL` | Não | URL pública usada em `robots.txt` e `sitemap.xml`. |
+| `REDIS_URL` | Não | Redis para cache e limites de requisição compartilhados entre processos. |
+| `PUBLIC_CATALOG_CACHE_TTL_SECONDS` | Não | TTL do catálogo público, de 1 a 300 segundos; padrão 30. |
+| `MP_ACCESS_TOKEN` | Para pagamentos | Access token do Mercado Pago mantido no servidor. |
+| `MP_WEBHOOK_SECRET` | Para validar webhooks | Segredo usado para validar `x-signature`. |
+| `MELHOR_ENVIO_TOKEN` | Para frete | Token da API Melhor Envio. |
+| `MELHOR_ENVIO_SANDBOX` | Não | Usa sandbox por padrão; use `false` para produção. |
+| `MELHOR_ENVIO_CONTACT_EMAIL` | Não | Campo configurado para contato da integração. |
+| `SUPPORT_EMAIL` | Não | Destinatário dos tickets de troca/devolução. |
+| `RESEND_API_KEY` | Não | Preferencial para e-mail de suporte; se vazio, a implementação tenta SMTP. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Se SMTP | Configuração do fallback SMTP. |
+| `GOOGLE_CREDENTIALS_FILE` | Para Sheets | Caminho para a credencial JSON de service account; padrão `credentials.json`. |
 
-### Configuracao de teste
+Configure também as migrations e políticas de RLS do Supabase antes de habilitar
+as operações correspondentes. A chave `service_role` ignora RLS e nunca pode
+ser enviada ao cliente.
 
-Configure no ambiente do backend (nao no frontend):
+## API HTTP
 
-```env
-MP_ACCESS_TOKEN=<Access Token de teste da aplicacao Mercado Pago>
-MP_WEBHOOK_SECRET=<assinatura secreta de Webhooks, quando configurada>
-MELHOR_ENVIO_TOKEN=<token de sandbox do Melhor Envio>
-MELHOR_ENVIO_SANDBOX=true
+Todos os caminhos abaixo são relativos à origem da API. Salvo indicação
+contrária, erros são JSON; requisições inválidas retornam `422`, ausência de
+autenticação `401`, falta de permissão `403`, limite excedido `429` e falhas
+inesperadas `500`. Os detalhes do contrato validado estão no Swagger.
+
+### Saúde e páginas públicas
+
+| Método e caminho | Acesso | Descrição |
+|---|---|---|
+| `GET /api/health` | Público | Retorna estado, identificador do serviço, versão e flag `debug`. |
+| `GET /` | Público | Página HTML de apresentação. |
+| `GET /app`, `GET /app/{path}` | Público | Serve o SPA compilado; retorna `503` se `frontend/dist/index.html` não existir. |
+| `GET /robots.txt` | Público | Instruções de rastreamento, com prefixos privados excluídos. |
+| `GET /sitemap.xml` | Público | Sitemap de páginas públicas; não lista endpoints de API nem `/app`. |
+
+Os handlers globais preservam respostas JSON para clientes HTTP e renderizam
+HTML para páginas de navegador. `404`, `401`, `403`, `422` e `500` usam os
+templates apropriados quando a rota/negociação pede HTML. Exceções inesperadas
+são registradas no servidor, sem expor detalhes internos na resposta.
+
+### Autenticação — `/auth`
+
+| Método e caminho | Acesso | Contrato e resultado |
+|---|---|---|
+| `POST /auth/register` | Público; 5/min por IP | JSON: `email`, `password`, `name`, `username`, `curso`, `birthday` (`YYYY-MM-DD`). Cria conta e perfil; retorna tokens se houver sessão (`201`) ou informa confirmação de e-mail (`202`). |
+| `POST /auth/login` | Público; 10/min | JSON: `email`, `password`. Retorna `access_token`, `refresh_token`, `token_type`, `expires_in`, `user_id`, `display_name`. Credenciais inválidas têm resposta genérica. |
+| `POST /auth/refresh` | Público; 30/min | JSON: `refresh_token`. Emite um novo conjunto de tokens. |
+| `GET /auth/confirm` | Público; 20/min | Query `token_hash`, `type` e `next`. Verifica OTP do Supabase e redireciona com segurança; clientes que aceitam JSON podem receber sessão no corpo. |
+| `POST /auth/logout` | Bearer | Revoga a sessão e atualiza `tokens_valid_after` para invalidar imediatamente tokens emitidos anteriormente. Retorna `204`. |
+| `GET /auth/confirmed` | Página interna | Não aparece no OpenAPI; exige token temporário assinado recebido no fluxo de confirmação. |
+
+Senha de cadastro: mínimo de 8 caracteres, com pelo menos uma letra e um
+número. O `username` aceita letras, números, `_` e `.`, com 4–32 caracteres.
+E-mail e nome são validados antes da criação. A página `/auth/confirmed` usa um
+token HMAC com validade de cinco minutos.
+
+### Perfil — `/profile`
+
+Ambas as rotas exigem `Authorization: Bearer <access_token>`.
+
+| Método e caminho | Descrição |
+|---|---|
+| `GET /profile/me` | Retorna `id`, `name`, `username`, `curso`, `avatar_url` e `role` do usuário atual. |
+| `PATCH /profile/me` | Atualiza parcialmente `name`, `username`, `curso` e/ou `avatar_url`. Corpo vazio não é necessário; campos ausentes não são alterados. Username duplicado retorna `409`. |
+
+### Marketplace
+
+Produtos, valores monetários e pedidos usam UUID/Decimal. Endpoints marcados
+como **cliente** exigem Bearer token. Endpoints **vendedor** exigem role
+`seller` ou `admin`. Limites são por IP.
+
+| Método e caminho | Acesso | Contrato / comportamento |
+|---|---|---|
+| `GET /products?cursor=...` | Público; 60/min | Página de catálogo `{items, next_cursor}`. O cursor opaco é opcional; a API retorna `next_cursor: null` ao final. |
+| `GET /product/{id}` | Público; 120/min | Detalhe de produto ativo; `id` UUID. |
+| `GET /cart` | Cliente; 60/min | Carrinho atual e subtotal. |
+| `POST /cart/items` | Cliente; 30/min | JSON `{product_id, quantity?}`; quantidade de 1 a 99. |
+| `GET /cart/items/{id}` | Cliente; 60/min | Obtém item pertencente ao usuário atual. |
+| `PATCH /cart/items/{id}` | Cliente; 30/min | JSON `{quantity}` entre 1 e 99. |
+| `DELETE /cart/items/{id}` | Cliente; 30/min | Remove item; retorna `204`. |
+| `POST /cart/shipping` | Cliente; 20/min | JSON `{destination_cep}`; retorna endereço resumido e modalidades de frete. |
+| `GET /cart/cupom/{cod}` | Cliente; 20/min | Verifica cupom sobre o subtotal atual. |
+| `POST /checkout` | Cliente; 10/min | Cria pedido e pagamento; exige header `Idempotency-Key`. Corpo detalhado em [Checkout](#checkout). |
+| `POST /checkout/webhook` | Mercado Pago; 60/min | Endpoint público fora do OpenAPI; valida assinatura e consulta o recurso no provedor antes de atualizar o pedido. |
+| `GET /orders` | Cliente; 30/min | Lista pedidos do usuário autenticado. |
+| `GET /order/{id}` | Dono ou admin; 60/min | Detalhe do pedido e seus itens. |
+| `GET /order/{id}/status` | Dono ou admin; 30/min | Estado atual, código de rastreio e histórico de eventos. |
+| `GET /order/{id}/payment` | Dono ou admin; 30/min | Consulta estado atualizado na Orders API do Mercado Pago. |
+| `PATCH /order/{id}/status` | Vendedor/admin | Altera estado conforme regras de autorização e transição; corpo `{status, tracking_code?, note?}`. |
+| `POST /orders/{id}/return` | Cliente; 5/min | Abre ticket com `{kind: "troca" \| "devolucao", reason}`. Só é permitido após envio do pedido. |
+| `GET /seller/products` | Vendedor/admin; 30/min | Lista produtos do vendedor atual. |
+| `POST /seller/products` | Vendedor/admin; 10/min | Cria produto, preço, estoque e dimensões para frete. |
+| `PATCH /seller/product/{id}` | Vendedor/admin; 20/min | Atualiza parcialmente produto próprio (admin pode gerir todos). |
+| `DELETE /seller/products/{id}` | Vendedor/admin; 10/min | Desativa o produto (soft delete); retorna `204`. |
+| `GET /seller/orders` | Vendedor/admin; 20/min | Lista pedidos de fulfillment que contêm itens do vendedor. |
+
+Estados de pedido: `pending_payment`, `paid`, `processing`, `shipped`,
+`delivered`, `cancelled` e `returned`. Vendedores só podem avançar pedidos em
+que tenham produtos, respeitando o fluxo `paid → processing → shipped →
+delivered`; administradores têm escopo ampliado. A API não permite que o
+vendedor marque o pedido como `paid`.
+
+#### Checkout
+
+O total é calculado no servidor com os preços atuais, estoque, cupom válido e
+frete escolhido. O cliente não envia total ou preço autoritativo. A chave de
+idempotência deve ser nova por tentativa lógica; para repetir uma requisição
+incerta, reenvie **a mesma chave e o mesmo corpo**. Reutilizar a chave com
+outro corpo resulta em `409`.
+
+Exemplo Pix:
+
+```http
+POST /checkout
+Authorization: Bearer <access_token>
+Idempotency-Key: compra-8e99c01c
+Content-Type: application/json
 ```
-
-Mantenha tambem as variaveis Supabase existentes (`DATABASE_URL`,
-`SUPABASE_KEY` e `SUPABASE_SECRET_KEY`). Use as credenciais exibidas no
-ambiente **Teste** do painel Mercado Pago; nunca coloque Access Token ou
-segredo em respostas, no frontend ou em logs. A Public Key nao e necessaria
-para chamar a API pelo Swagger, mas e usada pelo MercadoPago.js para gerar
-tokens de cartao.
-
-Antes de testar, aplique `db/mercadopago_orders_checkout.sql` no Supabase,
-depois das tabelas `orders` e `idempotency_keys` existentes e das migrations
-de reserva de estoque. Em seguida, aplique
-`db/checkout_provider_attempt_claim.sql`, que serializa o envio ao provedor
-e exige que o pedido tenha uma reserva completa e ainda válida antes de
-processar o pagamento. Estas migrations guardam o ID da Order do provedor e
-as tentativas idempotentes. A tabela de tentativas tem RLS habilitada e acesso
-restrito a `service_role`. Não aplique migrations antes de confirmar o esquema
-e o estado atual do banco.
-
-### Teste pelo Swagger (`/docs`)
-
-1. Inicie a API (`uvicorn app.main:app --reload`) e acesse
-   `http://127.0.0.1:8000/docs`.
-2. Crie ou use uma conta de teste em `POST /auth/register` e `POST /auth/login`.
-   Se o Supabase exigir confirmacao do e-mail, confirme antes do login.
-3. Copie `access_token` da resposta do login, clique em **Authorize** e informe
-   somente `<access_token>` (o Swagger acrescenta o prefixo `Bearer`).
-4. Consulte `GET /products` e copie o UUID de um produto ativo. Adicione-o com
-   `POST /cart/items`, consulte `GET /cart` e cotacoes com `POST /cart/shipping`.
-   O frete exige um token de sandbox do Melhor Envio. Se nao houver produtos,
-   crie-os com uma conta vendedora em `POST /seller/products`.
-5. Chame `POST /checkout` com o nome exato do servico retornado pela cotacao,
-   uma chave nova `Idempotency-Key` e um dos corpos de pagamento abaixo. O total
-   e recalculado a partir dos produtos, cupom e frete no backend.
-6. Guarde `order_id` da resposta e consulte `GET /order/{id}/payment` para
-   atualizar o estado. Para Pix, a resposta inclui QR Code e codigo copia-e-cola.
-   Repetir a mesma requisicao exige reutilizar a mesma chave; nao
-   reutilize-a com outro corpo.
-
-Corpo base Pix (use `first_name: "APRO"` para o cenario de teste Pix documentado
-pelo Mercado Pago):
 
 ```json
 {
@@ -113,34 +245,160 @@ pelo Mercado Pago):
 }
 ```
 
-Para cartao, use `payment.method` `credit_card` ou `debit_card`, `payment_method_id`
-da bandeira, `installments` e o `token` de uso unico gerado pelo MercadoPago.js.
-Nunca envie numero completo ou CVV do cartao para a API. Gere o token com a
-Public Key de teste e os dados de cartao de teste da documentacao oficial.
-Os nomes de titular `APRO`, `OTHE`, `CONT`, entre outros, selecionam cenarios
-de teste documentados.
+Use exatamente um `service_name` retornado por `POST /cart/shipping`. Resposta
+contém `order_id`, `total`, `mercadopago_order_id`, estado do pagamento e, para
+Pix, QR Code/código de pagamento quando retornados pelo provedor.
 
-Boleto nao e um metodo aceito pela API. O schema OpenAPI do endpoint oferece
-somente cartao e Pix. Para Pix, a API pede validade de 30 minutos, conforme o
-minimo documentado pelo Mercado Pago; a migration amplia a reserva de estoque
-para 45 minutos, cobrindo a validade do Pix e o desafio 3DS de cartao (ate
-40 minutos).
+Cartões aceitam `payment.method` igual a `credit_card` ou `debit_card`,
+`payment_method_id`, `installments` (1–24) e `token` de uso único criado pelo
+MercadoPago.js/Card Payment Brick. **Nunca envie número completo ou CVV do
+cartão à API.** Pix e cartões são os métodos aceitos; boleto não está
+habilitado. Para testes de integração use credenciais e cenários de teste do
+Mercado Pago, nunca credenciais reais em ambiente local.
 
-### Webhooks e fontes oficiais
+Configure o webhook do evento **Order (Mercado Pago)** para
+`https://<dominio-publico>/checkout/webhook` e defina `MP_WEBHOOK_SECRET`.
+O endpoint valida o HMAC de `x-signature`, busca a Order diretamente no Mercado
+Pago e processa notificações repetidas de forma idempotente. Em local, use
+`GET /order/{id}/payment` para sincronizar; um `localhost` não recebe webhooks
+externos.
 
-Para receber atualizacoes fora do Swagger, configure no painel Mercado Pago o
-evento **Order (Mercado Pago)** para uma URL HTTPS publica apontando a
-`/checkout/webhook` e defina `MP_WEBHOOK_SECRET`. A API valida a assinatura,
-consulta `GET /v1/orders/{id}` antes de atualizar o pedido e processa eventos
-repetidos idempotentemente. Em desenvolvimento local, use
-`GET /order/{id}/payment` para consultar o estado; localhost nao recebe
-webhooks externos.
+#### Carrinho, estoque e pedidos
 
-Documentacao oficial:
+O carrinho e as reservas usam funções RPC atômicas do Supabase para evitar
+condições de corrida. O checkout cria uma tentativa idempotente, grava pedido
+e itens, reserva estoque antes de chamar o provedor e exige reserva completa e
+válida para iniciar o pagamento. O fluxo persiste a identidade do pagamento e
+trata aprovação tardia após expiração da reserva como reembolso integral.
 
-- [Checkout Transparente com Orders](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-model)
-- [Cartoes](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/cards)
-- [Pix](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/pix)
-- [Teste com cartoes](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/cards)
-- [Teste com Pix](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/pix)
-- [Notificacoes Orders](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/notifications)
+Produtos alterados e movimentações de estoque invalidam a tag de cache do
+catálogo público. Carrinho, perfil e pedidos não são armazenados em cache.
+Consulte [serviços do marketplace](app/services/marketplace/README.md) para o
+fluxo de recuperação, integração de frete e worker de reembolsos.
+
+### PDFs e Google Sheets — `/api-sheets`
+
+As rotas que processam PDFs e escrevem em planilhas exigem role `admin` (3).
+`/api/transactions` é uma leitura do cache em memória do processo, não um
+histórico persistido.
+
+| Método e caminho | Acesso | Parâmetros e resposta |
+|---|---|---|
+| `POST /api-sheets/presets` | Público | Retorna a lista de nomes de presets configurados. |
+| `GET /api-sheets/pdf-types` | Público | Retorna tipos de arquivo: `1` extrato bancário Infinite Pay; `2` relatório de vendas Infinite Pay. |
+| `POST /api-sheets/process-preset` | Admin | Query `preset_name`, `pdf_type`; multipart com `file` PDF. Extrai transações e sincroniza o preset no Google Sheets. |
+| `POST /api-sheets/process-advanced` | Admin | Query `sheet_id`, `worksheet_name`, `pdf_type`; multipart `file`, `column_configs` (JSON) e `start_row?`. Permite mapear entradas/saídas para colunas. |
+| `GET /api-sheets/api/transactions?limit=50&offset=0` | Público | Lê transações recentes em memória; `limit` 1–500 e `offset` ≥ 0. |
+
+As respostas de processamento seguem `{success, message, transactions_count,
+data}`. Uma transação contém `tipo`, `status`, `valor`, `nome` e `data`.
+Falha de comunicação com Google retorna `503`, erros de validação `400` e erro
+inesperado de processamento `500`. O PDF é analisado em memória.
+
+## Autenticação e autorização
+
+Envie `Authorization: Bearer <access_token>` para rotas protegidas. O JWT do
+Supabase é validado localmente com JWKS (cache de chaves por cinco minutos) ou
+com `SUPABASE_JWT_SECRET` em projetos legados HS256. A resolução do usuário
+consulta o perfil para obter role e `tokens_valid_after`; isso permite revogar
+tokens ainda não expirados após logout/banimento.
+
+Papéis atuais:
+
+| Papel no perfil | Nível | Permissões |
+|---|---:|---|
+| `customer` | 1 | Perfil próprio, carrinho, checkout, pedidos e devoluções próprias. |
+| `seller` | 2 | Recursos de cliente e gestão/fulfillment dos próprios produtos. |
+| `admin` | 3 | Gestão ampliada de produtos/pedidos e processamento de planilhas. |
+
+O client Supabase padrão usa a chave anon/publicável e obedece RLS. O client
+administrativo usa `service_role`, ignora RLS e é restrito a ações internas do
+servidor; não o utilize para devolver dados sem validar propriedade e
+autorização.
+
+## Processamento de PDFs e Google Sheets
+
+O parser reconhece dois formatos Infinite Pay: extrato bancário e relatório de
+vendas. Ele associa datas e fragmentos de transação ao longo das páginas,
+separa entradas/saídas e valida o alinhamento de valores, nomes e datas antes
+da escrita. A sincronização usa uma service account Google configurada em
+`GOOGLE_CREDENTIALS_FILE`; compartilhe cada planilha com o e-mail dessa conta.
+
+Os presets atuais e suas colunas estão em
+[app/services/presets/presets.py](app/services/presets/presets.py). O modo
+`1` grava entradas e saídas em conjuntos de colunas separados; o modo `2`
+alinha os nomes e escreve entradas e saídas lado a lado. O modo avançado recebe
+mapeamento explícito por categoria (`income` ou `expenses`) e campo
+(`transaction_type`, `name`, `amount`, `date`).
+
+## Banco de dados e migrations
+
+O banco precisa conter as tabelas base usadas pelo código, incluindo perfis,
+produtos, carrinho, pedidos, itens, histórico de status e devoluções. Checkout
+também requer tabelas de tentativas idempotentes/reservas e RPCs. Os scripts
+SQL são migrations: revise o SQL, confira o esquema atual e aplique em ambiente
+de teste antes de produção. Não reaplique migrations cegamente.
+
+Para habilitar o fluxo de checkout com reserva de estoque, aplique na ordem:
+
+1. `db/add_to_cart_atomic.sql` — adição atômica ao carrinho.
+2. `db/checkout_stock_reservations.sql` — reservas e finalização do estoque.
+3. `db/mercadopago_orders_checkout.sql` — identidade de Orders e tentativas idempotentes.
+4. `db/checkout_stock_reservation_join_fix.sql` — corrige validação/finalização das reservas, persiste identidade do pagamento, torna replays idempotentes e restringe grants necessários.
+5. `db/checkout_provider_attempt_claim.sql` — serializa o envio ao provedor e exige reserva completa e vigente.
+
+Confirme as dependências da instalação e o histórico de migrations do Supabase
+antes de aplicar essa sequência. A migration não substitui a revisão de RLS.
+Detalhes por arquivo em [db/README.md](db/README.md).
+
+### Worker de reembolso
+
+Mantenha `python -m app.services.marketplace.refund_worker` ativo como processo
+separado, com acesso `service_role` e `MP_ACCESS_TOKEN`. O worker consulta RPCs
+de claim/finalização e tenta reembolsar pagamentos aprovados após a validade da
+reserva. Após dez tentativas sem sucesso, a tentativa exige revisão manual; os
+logs operacionais devem ser monitorados.
+
+## Testes
+
+Execute a suíte padrão:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Os testes cobrem autenticação/confirmação, cache, CORS, respostas de rotas,
+carrinho, checkout/idempotência, pagamentos, pedidos de vendedor, worker de
+reembolsos, parsing de PDF e invariantes das migrations. Os testes SQL usam
+assertivas de conteúdo e cenários de integração SQLite para verificar regras
+específicas; eles não aplicam migrations em um projeto Supabase.
+
+## Guias por seção
+
+- [Aplicação FastAPI](app/README.md)
+- [Rotas HTTP](app/routes/README.md)
+- [Schemas e contratos](app/schemas/README.md)
+- [Serviços](app/services/README.md)
+- [Marketplace e pagamentos](app/services/marketplace/README.md)
+- [PDF e Google Sheets](app/services/sheets/README.md)
+- [Presets de planilhas](app/services/presets/README.md)
+- [Tickets de suporte](app/services/support/README.md)
+- [Autenticação, erros e cache](app/utils/README.md)
+- [Templates HTML](app/templates/html/README.md)
+- [Assets estáticos](app/templates/static/README.md)
+- [Testes](tests/README.md)
+- [Migrations SQL](db/README.md)
+
+## Evolução e manutenção
+
+Para adicionar ou alterar um endpoint:
+
+1. Defina ou atualize o schema Pydantic correspondente em `app/schemas/`.
+2. Implemente a rota em `app/routes/`, conectando dependências e limites de
+   acesso explicitamente.
+3. Mantenha regra de negócio e integração em `app/services/`; valide
+   propriedade do recurso antes de operações administrativas.
+4. Atualize os contratos descritos neste README e no guia da seção afetada.
+5. Adicione testes focados e execute a suíte.
+6. Se o schema do Supabase mudar, crie/revise migration SQL e sua ordem de
+   aplicação. Nunca exponha secrets nos logs, no frontend ou em respostas.

@@ -9,8 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <!-- reaproveita :root (tokens de cor) e .bg-dot-grid do style.css do hero,
-         para a confirmacao parecer parte do mesmo produto em vez de uma pagina generica -->
+
     <link rel="stylesheet" type="text/css" href="/static/css/style.css">
     <style>
         body {
@@ -153,8 +152,8 @@
                 triggered = true;
                 window.location.href = link.href;
             };
-            // tentativa leve e nao bloqueante de abrir o app automaticamente;
-            // o clique no botao continua funcionando normalmente como fallback
+
+
             var timer = setTimeout(openApp, 700);
             window.addEventListener("pagehide", function () {
                 clearTimeout(timer);

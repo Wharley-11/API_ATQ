@@ -82,7 +82,7 @@ async def _send_via_resend(*, subject: str, html: str) -> None:
 
 
 def _resend_sender_domain() -> str:
-    # Ajuste para um dominio verificado na sua conta Resend.
+
     return "resend.dev"
 
 

@@ -27,7 +27,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* ── Background texture*/
+
 .bg-dot-grid {
     position: absolute;
     inset: 0;
@@ -48,7 +48,7 @@ body {
     );
 }
 
-/* ── Hero */
+
 #cabecalho {
     position: relative;
     min-height: 100vh;
@@ -117,7 +117,7 @@ body {
     50% { transform: translateY(6px); opacity: 1; }
 }
 
-/* ── Footer tease */
+
 #rodape {
     position: relative;
     border-top: 1px solid var(--hairline);
@@ -145,7 +145,7 @@ body {
     opacity: 0.7;
 }
 
-/* ── Preview button */
+
 .btn-preview {
     display: inline-flex;
     align-items: center;

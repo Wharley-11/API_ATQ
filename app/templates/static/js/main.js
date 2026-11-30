@@ -1,4 +1,4 @@
-// main.js
+
 import { initTextMorph } from "./text-morph.js";
 import { initTypewriter } from "./typewriter.js";
 import { initMeshText } from "./mesh-text.js";
@@ -13,13 +13,13 @@ const theme = {
 const FEATURE_WORDS = ["Automação", "Comunicação", "Novidades", "Produtos"];
 
 document.addEventListener("DOMContentLoaded", () => {
-    // Hero title: "ATQ" ↔ "API" 
+
     initTextMorph(document.getElementById("hero-title"), {
         words: "ATQ\nAPI",
         color: theme.ink,
         duration: 0.9,
         delay: 1.4,
-        ease: "cubic-bezier(0.785, 0.135, 0.15, 0.86)", // circInOut
+        ease: "cubic-bezier(0.785, 0.135, 0.15, 0.86)",
         font: {
             fontFamily: "Inter",
             fontWeight: "900",
@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     });
 
-    //  Feature typewriter 
+
     initTypewriter(document.getElementById("feature-typer"), {
         prefix: "Focado em: ",
         texts: FEATURE_WORDS,
@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     });
 
-    // Footer signature: MeshText applied only to "Alcateia."
+
     const signatureEl = document.getElementById("alcateia-signature");
     const BREAKPOINTS = [
         ["(min-width: 1024px)", 128],

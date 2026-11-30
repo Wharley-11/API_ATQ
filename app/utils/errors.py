@@ -6,7 +6,7 @@ app/utils/errors.py -- Tratamento global de erros (404/401/403/422/500).
     iria falhar, então a solução encontrada foi:
 
     rotas de superfície recebem html;
-    rotas diferentes,  só é devolvido html caso o cliente explicitamente tenta 
+    rotas diferentes,  só é devolvido html caso o cliente explicitamente tenta
     pedir via header, ou seja, digitando o endpoint no navegador
     Logo, um client http programático (como o flet ou httpx) continua recebendo
     o necessário {"detail": .......}
@@ -29,7 +29,7 @@ logger = logging.getLogger("atq_api.errors")
 _unprocessed_status_value = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", status.HTTP_422_UNPROCESSABLE_ENTITY)
 UNPROCESSABLE_STATUS: int = int(_unprocessed_status_value) if _unprocessed_status_value is not None else status.HTTP_422_UNPROCESSABLE_ENTITY
 
-# prefixos que são html, são páginas p/ o navegador, nunca chamada de api
+
 _HTML_ROUTE_PREFIXES = ("/app", "/perfil")
 
 
@@ -37,7 +37,7 @@ def _wants_html(request: Request) -> bool:
     path = request.url.path
     if path == "/" or path.startswith(_HTML_ROUTE_PREFIXES):
         return True
-    #Fallback
+
     return "text/html" in request.headers.get("accept", "")
 
 
@@ -69,7 +69,7 @@ _ERROR_COPY: dict[int, tuple[str, str]] = {
     status.HTTP_500_INTERNAL_SERVER_ERROR: (
         "Erro interno",
         "Algo deu errado do nosso lado. Já estamos cientes.",
-    ), 
+    ),
 }
 _DEFAULT_COPY = ("Ocorreu um erro", "Algo não saiu como esperado.")
 
@@ -92,7 +92,7 @@ def _render_html_error(request: Request, status_code: int, detail: str | None = 
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    # Substitui o handler padrão do FastAPI para toda HTTPException
+
     status_code: int = int(exc.status_code) if exc.status_code is not None else status.HTTP_500_INTERNAL_SERVER_ERROR
     if _wants_html(request):
         detail = exc.detail if isinstance(exc.detail, str) else None
@@ -105,8 +105,8 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    # Pydantic v2 pode incluir objetos nao serializaveis em `ctx` (por
-    # exemplo ValueError). Retornamos somente os campos estruturados seguros.
+
+
     errors = [
         {
             "type": error.get("type"),
@@ -125,7 +125,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def unhandled_exception_handler(request: Request, exc: Exception):
     """
     Qualquer exceção não tratada (talvez ocorrida por um bug, falha de rede, etc)
-    cai aqui, logo o cliente nunca vê "str(exc)", ou nome de tabela, query, 
+    cai aqui, logo o cliente nunca vê "str(exc)", ou nome de tabela, query,
     path de arquivo, ou qualquer coisa que torne possivel dele mapear a infraestrutura da api
     Só é visível no log do servidor render. Metodo de segurança
     """

@@ -44,7 +44,7 @@ from typing import Any, cast
 
 from dotenv import load_dotenv
 
-load_dotenv(override=False)  # precisa rodar antes de `from app.config import settings`
+load_dotenv(override=False)
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -74,9 +74,9 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, cast(Any, _rate_limit_exceeded_handler))
 
-# ── Handlers globais de erro ──────────────────────────────────────────
-# Ordem de registro nao importa (Starlette resolve pelo tipo mais
-# especifico da excecao, nao pela ordem de `add_exception_handler`).
+
+
+
 app.add_exception_handler(StarletteHTTPException, cast(Any, http_exception_handler))
 app.add_exception_handler(RequestValidationError, cast(Any, validation_exception_handler))
 app.add_exception_handler(Exception, cast(Any, unhandled_exception_handler))
@@ -84,26 +84,26 @@ app.add_exception_handler(Exception, cast(Any, unhandled_exception_handler))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_allowed_origins or [],
-    allow_credentials=False,  # Bearer token, nao cookie -- nao precisa de credentials
+    allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 
-# CSP construida a partir do que este projeto realmente carrega hoje:
-#   - style-src precisa de 'unsafe-inline': o hero (TextMorph) injeta
-#     <style> dinamico via JS para as keyframes, e o React usa style={{}}
-#     inline em quase todo componente. Trocar isso por nonce/hash exigiria
-#     reescrever ambos -- fora do escopo deste patch.
-#   - fonts.googleapis.com/fonts.gstatic.com: Google Fonts, usado no
-#     index.html do hero e do /app.
-#   - img-src inclui images.unsplash.com e i.ibb.co: e de onde vem hoje
-#     as imagens de produto/post em frontend/src/App.tsx. Tambem inclui
-#     raw.githubusercontent.com, usado pelo icone da Alcateia em
-#     email_confirmed.html (mesmo host ja referenciado no e-mail de
-#     confirmacao, email_supabase.html). Adicione novos dominios aqui se
-#     o app passar a usar outro host de imagem.
-#   - a documentacao Swagger do FastAPI usa assets do jsdelivr e um pequeno
-#     script inline gerado pelo proprio FastAPI para inicializar a UI.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 _CSP = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -125,11 +125,11 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Content-Security-Policy"] = _CSP
-    # Defensivo: remove esses headers SE algum codigo/dependencia algum
-    # dia vier a setá-los. Nao remove o "Server: uvicorn" que o proprio
-    # uvicorn injeta depois da resposta sair daqui -- isso so se resolve
-    # com `--no-server-header` no comando de start (ver docstring do
-    # modulo, topo do arquivo).
+
+
+
+
+
     if "X-Powered-By" in response.headers:
         del response.headers["X-Powered-By"]
     if settings.environment == "production":
@@ -139,13 +139,13 @@ async def security_headers(request: Request, call_next):
 
 app.mount("/static", StaticFiles(directory="app/templates/static"), name="static")
 
-# ── React app ("Preview") ────────────────────────────────────────────
-# Build gerado em frontend/dist (ver README-preview.md / FIGMA_PUBLIC_URL=/app).
+
+
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 if (FRONTEND_DIST / "assets").is_dir():
-    # Registrado antes do fallback abaixo: requests para
-    # /app/assets/index-abc123.js resolvem aqui primeiro.
+
+
     app.mount(
         "/app/assets",
         StaticFiles(directory=FRONTEND_DIST / "assets"),

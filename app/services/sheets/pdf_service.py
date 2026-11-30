@@ -7,7 +7,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Padrões regex
+
 PADRAO_DATA = re.compile(
     r"\d{1,2}\s+(?:Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez),\s+\d{4}",
     re.IGNORECASE,
@@ -18,7 +18,7 @@ PADRAO_VALOR = re.compile(
 )
 CABECALHO_TABELA = "Data Hora Tipo de transação"
 
-# Tipos de transação reconhecidos
+
 TIPOS_TRANSACAO = ["Pix", "Débito", "Crédito"]
 TIPOS_MOVIMENTO = ["Recebido", "Enviado", "Pagamento", "Devolvido", "Depósito de vendas"]
 
@@ -373,10 +373,10 @@ class PDFService:
 
 
         return (
-            data_p, data_n, 
-            dd_name_extrated_p, dd_value_extrated_p, 
-            dd_name_extrated_n, dd_value_extrated_n, 
-            ind_name_p, ind_name_n, 
+            data_p, data_n,
+            dd_name_extrated_p, dd_value_extrated_p,
+            dd_name_extrated_n, dd_value_extrated_n,
+            ind_name_p, ind_name_n,
             ind_value_p, ind_value_n,
             tipos_p, tipos_n,
         )

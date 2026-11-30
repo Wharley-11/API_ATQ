@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 class Transaction(BaseModel):
-    # Modelo de transação extraída
+
     tipo: str = Field(..., description="Tipo: Pix, Débito, Crédito")
     status: str = Field(default="Aprovada", description="Status da transação")
     valor: float = Field(..., description="Valor da transação")
@@ -25,7 +25,7 @@ class Transaction(BaseModel):
 
 
 class ProcessResult(BaseModel):
-    # Resultado do processamento de PDF
+
     success: bool = Field(..., description="Se o processamento foi bem-sucedido")
     message: str = Field(..., description="Mensagem descritiva")
     transactions_count: int = Field(..., description="Total de transações extraídas")
@@ -52,7 +52,7 @@ class ProcessResult(BaseModel):
 
 
 class SyncRequest(BaseModel):
-    # Requisição de sincronização com Google Sheets
+
     sheet_id: str = Field(..., description="ID da planilha Google")
     worksheet_name: str = Field(..., description="Nome da aba")
     transactions: List[Transaction] = Field(..., description="Transações a sincronizar")

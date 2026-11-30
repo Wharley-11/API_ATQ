@@ -28,7 +28,7 @@ _MELHOR_ENVIO_BASE = (
 )
 _CALCULATE_URL = f"{_MELHOR_ENVIO_BASE}/api/v2/me/shipment/calculate"
 
-# CEP de origem da loja/estoque -- ajuste para o CEP real do remetente.
+
 ORIGIN_CEP = "01310-100"
 UNPROCESSABLE_STATUS = int(
     getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", status.HTTP_422_UNPROCESSABLE_ENTITY)
@@ -107,8 +107,8 @@ async def quote_shipping(destination_cep: str, cart_items: list[dict]) -> list[S
     quotes = response.json()
     options: list[ShippingOption] = []
     for quote in quotes:
-        # Cotacoes com erro (ex.: transportadora nao atende a rota) vem com
-        # a chave "error" preenchida -- ignoramos essas silenciosamente.
+
+
         if quote.get("error"):
             continue
         price = quote.get("custom_price") or quote.get("price")

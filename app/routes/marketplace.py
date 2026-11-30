@@ -55,7 +55,7 @@ from app.utils.security import AuthenticatedUser, limiter
 router = APIRouter(tags=["marketplace"])
 
 
-# Produtos (feed publico)
+
 @router.get("/products", response_model=ProductFeedPage)
 @limiter.limit("60/minute")
 async def list_products(
@@ -88,7 +88,7 @@ async def get_product(
     )
 
 
-# Carrinho
+
 @router.get("/cart", response_model=CartOut)
 @limiter.limit("60/minute")
 async def get_cart(
@@ -152,7 +152,7 @@ async def quote_cart_shipping(
 
 
 @router.get("/cart/cupom/{cod}", response_model=CouponCheckResponse)
-@limiter.limit("20/minute")  # evita brute-force de codigos de cupom
+@limiter.limit("20/minute")
 async def check_coupon(
     request: Request,
     cod: str,
@@ -163,7 +163,7 @@ async def check_coupon(
     return await marketplace.check_coupon(db, cod.strip().upper(), cart.subtotal)
 
 
-# Checkout
+
 @router.post(
     "/checkout",
     response_model=CheckoutResponse,
@@ -210,7 +210,7 @@ async def payment_webhook(
     x_request_id: str | None = Header(default=None),
 ):
 
-    # Endpoint publico chamado pelo Mercado Pago.
+
     data_id = request.query_params.get("data.id") or request.query_params.get("id")
 
     if not data_id:
@@ -222,17 +222,7 @@ async def payment_webhook(
     notification_type = request.query_params.get("type") or request.query_params.get("topic")
     if notification_type == "payment":
         payment = await asyncio.to_thread(get_payment_status, data_id)
-        order_id = payment.get("external_reference")
-        mp_status = payment.get("status")
-        if order_id and mp_status:
-            payment_id = str(payment.get("id") or data_id)
-            await marketplace.process_payment_webhook(
-                admin_db,
-                order_id,
-                mp_status,
-                payment_id,
-                cache,
-            )
+        await marketplace.process_mercadopago_payment(admin_db, payment, cache)
         return {"received": True}
     if notification_type not in (None, "order"):
         return {"received": True}
@@ -242,7 +232,7 @@ async def payment_webhook(
     return {"received": True}
 
 
-# Pedidos (cliente)
+
 @router.get("/orders", response_model=list[OrderOut])
 @limiter.limit("30/minute")
 async def list_orders(
@@ -306,7 +296,7 @@ async def request_return(
     return await marketplace.create_return_request(db, user, id, body)
 
 
-# Area do vendedor (somente role >= 2)
+
 @router.get("/seller/products", response_model=list[ProductOut])
 @limiter.limit("30/minute")
 async def list_seller_products(

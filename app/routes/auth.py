@@ -43,16 +43,16 @@ _INVALID_CREDENTIALS = HTTPException(
 
 
 def _is_safe_redirect(url: str) -> bool:
-    # Valida se uma URL é segura para redirecionamento (evita Open Redirect).
+
     if not url:
         return False
 
     parsed = urlparse(url)
-    # URLs relativas seguras (ex: "/login", "/app").
+
     if not parsed.scheme and not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//"):
         return True
 
-    # URLs absolutas so entram como seguras se forem da mesma origem autorizada.
+
     if parsed.scheme in ("http", "https") and parsed.netloc:
         origin = f"{parsed.scheme}://{parsed.netloc}"
         if origin in settings.cors_allowed_origins:
@@ -60,7 +60,7 @@ def _is_safe_redirect(url: str) -> bool:
 
     return False
 
-# Não sei mexer com cookies, fique a vontade IA, eu me rendo
+
 def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
     """Configura os cookies de sessao no response com atributos de seguranca."""
     cookie_kwargs = {
@@ -69,7 +69,7 @@ def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
         "samesite": "lax",
         "path": "/",
     }
-    # Cookies padrao Supabase SSR
+
     response.set_cookie(
         key="sb-access-token",
         value=session.access_token,
@@ -79,10 +79,10 @@ def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
     response.set_cookie(
         key="sb-refresh-token",
         value=session.refresh_token,
-        max_age=60 * 60 * 24 * 30,  # 30 dias
+        max_age=60 * 60 * 24 * 30,
         **cookie_kwargs,
     )
-    # Cookies genericos adicionais para compatibilidade com web apps
+
     response.set_cookie(
         key="access_token",
         value=session.access_token,
@@ -92,7 +92,7 @@ def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
     response.set_cookie(
         key="refresh_token",
         value=session.refresh_token,
-        max_age=60 * 60 * 24 * 30,  # 30 dias
+        max_age=60 * 60 * 24 * 30,
         **cookie_kwargs,
     )
 
@@ -128,8 +128,8 @@ async def register(
             {"email": user_data.email, "password": user_data.password.get_secret_value()}
         )
     except Exception as e:
-        # Mensagem generica: nao revela se o e-mail ja esta cadastrado
-        # (evita enumeracao de contas existentes).
+
+
         print("DEBUG name:", repr(user_data.name), "type:", type(user_data.name))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não foi possivel concluir o cadastro.")
 
@@ -143,21 +143,21 @@ async def register(
         "username": user_data.username,
         "curso": user_data.curso,
         "birthday": user_data.birthday.isoformat(),
-        "role": "customer", # role está dando problema com o trigger no supabase ao colocar "role": 0; o que era para ser o normal
-        # Solução mais rápida: trocar role para "customer", mas verificar se o problema propaga em outras validações de role
+        "role": "customer",
+
     }
 
-    
+
 
     try:
         await admin_db.table("profiles").update(profile_row).eq("id", new_user_id).execute()
     except APIError:
-        # Rollback: remove o usuario de auth para evitar contas fantasmas
+
         await admin_db.auth.admin.delete_user(new_user_id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não foi possivel concluir o cadastro.")
 
     if not signup.session:
-        # Aviso para o cliente confirmar email
+
         raise HTTPException(
             status_code=status.HTTP_202_ACCEPTED,
             detail="Cadastro criado. Confirme seu e-mail para poder entrar.",
@@ -261,7 +261,7 @@ async def confirm(
     target_url = next if _is_safe_redirect(next) else "/login"
     is_secure = settings.environment == "production" or request.url.scheme == "https"
 
-    # Se a requisicao solicitar explicitamente JSON
+
     accept = request.headers.get("accept", "").lower()
     if "application/json" in accept and "text/html" not in accept:
         display_name = ""
@@ -285,17 +285,17 @@ async def confirm(
             _set_auth_cookies(json_resp, auth_response.session, is_secure)
         return json_resp
 
-    # Se o Supabase confirmou o e-mail mas nãp gerou sessão automática
+
     if not auth_response.session:
         sep = "&" if "?" in target_url else "?"
         target_url = f"{target_url}{sep}confirmed=true"
 
-    # /auth/confirmed exige um token de vida curta na URL (ver verify_confirm_page_token)
+
     if urlparse(target_url).path == "/auth/confirmed":
         sep = "&" if "?" in target_url else "?"
         target_url = f"{target_url}{sep}t={make_confirm_page_token()}"
 
-    # Padrão (navegador / clique no link do e-mail): redireciona para a URL de destino com os cookies
+
     response = RedirectResponse(url=target_url, status_code=status.HTTP_303_SEE_OTHER)
     if auth_response.session:
         _set_auth_cookies(response, auth_response.session, is_secure)
@@ -320,15 +320,15 @@ async def logout(
     user: AuthenticatedUser = Depends(get_current_user),
     admin_db: AsyncClient = Depends(get_admin_db),
 ):
-    # 1. Revoga o refresh token no Supabase
+
     try:
         await admin_db.auth.admin.sign_out(user.id)
     except Exception:
-        pass  # nao bloqueia o logout local se a chamada ao Auth falhar
+        pass
 
-    # 2. Marca "tokens_valid_after" agora. Invalida IMEDIATAMENTE qualquer
-    # access token já emitido para este usuário, mesmo os que ainda não
-    # expiraram (ver security.py, resolve_authenticated_user).
+
+
+
     await admin_db.table("profiles").update(
         {"tokens_valid_after": datetime.now(timezone.utc).isoformat()}
     ).eq("id", user.id).execute()

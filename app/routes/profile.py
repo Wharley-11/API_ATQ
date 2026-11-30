@@ -62,8 +62,8 @@ async def update_my_profile(
     try:
         await db.table("profiles").update(payload).eq("id", user.id).execute()
     except APIError as exc:
-        # Ex.: username duplicado (UNIQUE constraint) -- mensagem clara
-        # em vez de vazar o erro cru do Postgres para o cliente.
+
+
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nome de usuario ja esta em uso.") from exc
 
     return await get_my_profile(user=user, db=db)

@@ -1,17 +1,17 @@
-// text-morph.js
-// Vanilla port of the TextMorph effect (SVG threshold filter + CSS
-// keyframes morphing between words). No dependencies.
-//
-// Usage:
-//   import { initTextMorph } from "./text-morph.js";
-//   initTextMorph(document.getElementById("hero-title"), {
-//     words: "ATQ\nAPI",
-//     color: "#f4f4f5",
-//     duration: 0.9,
-//     delay: 1.4,
-//     ease: "cubic-bezier(0.785,0.135,0.15,0.86)", // circInOut equivalent
-//     font: { fontFamily: "Inter", fontWeight: 900, fontSize: "clamp(3.5rem,13vw,10rem)" },
-//   });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export function initTextMorph(el, options = {}) {
     const {

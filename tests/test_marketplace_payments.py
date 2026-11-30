@@ -35,14 +35,33 @@ class TestMarketplacePayments(unittest.TestCase):
         with patch.object(
             payments, "_orders_api_request", return_value=(201, response_body)
         ) as request:
-            response = payments.refund_mercadopago_order("ORD-123")
+            response = payments.refund_mercadopago_order("ORD-123", "PAY-123")
 
         request.assert_called_once_with(
             "POST",
             "/v1/orders/ORD-123/refund",
-            idempotency_key="late-payment-refund-ORD-123",
+            idempotency_key="late-payment-refund-PAY-123",
         )
         self.assertEqual(response, {"id": "REF-123"})
+
+    def test_order_refunds_use_distinct_idempotency_keys_per_payment(self):
+        response_body = {"transactions": {"refunds": [{"id": "REF-123"}]}}
+        with patch.object(
+            payments, "_orders_api_request", return_value=(201, response_body)
+        ) as request:
+            payments.refund_mercadopago_order("ORD-123", "PAY-123")
+            payments.refund_mercadopago_order("ORD-123", "PAY-456")
+
+        self.assertEqual(
+            [
+                call.kwargs["idempotency_key"]
+                for call in request.call_args_list
+            ],
+            [
+                "late-payment-refund-PAY-123",
+                "late-payment-refund-PAY-456",
+            ],
+        )
 
     def test_webhook_signature_uses_lowercase_order_id_in_manifest(self):
         import hashlib

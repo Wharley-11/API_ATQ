@@ -45,7 +45,7 @@ class TestAuthConfirm(unittest.TestCase):
         self.assertEqual(resp.status_code, 303)
         self.assertEqual(resp.headers.get("location"), "/login")
 
-        # Verifica existencia e valores dos cookies
+
         cookies = resp.cookies
         self.assertIn("sb-access-token", cookies)
         self.assertIn("sb-refresh-token", cookies)
@@ -64,14 +64,14 @@ class TestAuthConfirm(unittest.TestCase):
         mock_auth_resp = MagicMock(user=mock_user, session=mock_session)
         self.mock_db.auth.verify_otp.return_value = mock_auth_resp
 
-        # URL externa maliciosa deve cair no fallback seguro (/login)
+
         resp = self.client.get(
             "/auth/confirm?token_hash=valid_hash&type=email&next=https://evil.com/steal"
         )
         self.assertEqual(resp.status_code, 303)
         self.assertEqual(resp.headers.get("location"), "/login")
 
-        # URL scheme-relative deve cair no fallback seguro (/login)
+
         resp2 = self.client.get(
             "/auth/confirm?token_hash=valid_hash&type=email&next=//evil.com"
         )

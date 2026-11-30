@@ -1,20 +1,20 @@
-// mesh-text.js
-// Vanilla port of the MeshText effect. The WebGL2 mesh-drag physics and
-// shaders are byte-for-byte the same as the React version — only the
-// React hooks were swapped for a plain init function that returns a
-// destroy() to tear things down (e.g. on page unload / SPA nav).
-//
-// Usage:
-//   import { initMeshText } from "./mesh-text.js";
-//   const handle = initMeshText(document.getElementById("signature"), {
-//     text: "Alcateia.",
-//     color: "#f4f4f5",
-//     colorSplit: true,
-//     customColors: ["#6d5efc", "#f2b545"],
-//     force: 16,
-//     font: { fontFamily: "Inter", fontWeight: 900, fontSize: 96 },
-//   });
-//   // later, if needed: handle.destroy();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const GRID_W = 96;
 const GRID_H = 40;
@@ -281,7 +281,7 @@ export function initMeshText(wrapper, options = {}) {
             if (document.fonts?.load) await document.fonts.load(fontStr);
             if (document.fonts?.ready) await document.fonts.ready;
         } catch {
-            /* ignore */
+
         }
         if (cancelled) return;
         const c2 = renderTextToCanvas(
@@ -421,7 +421,7 @@ export function initMeshText(wrapper, options = {}) {
     rafId = requestAnimationFrame(tick);
 
     return {
-        // Live-update the two toggleable parameters without rebuilding.
+
         setColorSplit(v) {
             colorSplitCurrent = !!v;
         },

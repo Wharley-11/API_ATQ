@@ -30,7 +30,7 @@ import hashlib
 import json
 import asyncio
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
@@ -123,10 +123,10 @@ def _cart_rpc_error(exc: APIError, function_name: str) -> HTTPException:
     )
 
 
-# ---------------------------------------------------------------------
-# Cursor de paginacao: base64(json([created_at, id])) -- opaco de proposito,
-# para o cliente nunca precisar (nem poder) montar um cursor manualmente.
-# ---------------------------------------------------------------------
+
+
+
+
 def _encode_cursor(created_at: str, product_id: str) -> str:
     raw = json.dumps([created_at, product_id]).encode()
     return base64.urlsafe_b64encode(raw).decode()
@@ -160,9 +160,9 @@ def _catalog_cache_key(resource: str, parameters: dict[str, object]) -> str:
     return f"atq:cache:public:catalog:{resource}:{digest}"
 
 
-# =======================================================================
-# Produtos (feed publico)
-# =======================================================================
+
+
+
 async def list_products(
     db: AsyncClient,
     cursor: str | None,
@@ -193,8 +193,8 @@ async def list_products(
     )
     if cursor_values:
         created_at, product_id = cursor_values
-        # Emula (created_at, id) < (cursor_created_at, cursor_id) com um OR,
-        # ja que o PostgREST nao expressa comparacao de tupla diretamente.
+
+
         query = query.or_(
             f"created_at.lt.{created_at},and(created_at.eq.{created_at},id.lt.{product_id})"
         )
@@ -256,9 +256,9 @@ async def get_product(
     return response
 
 
-# =======================================================================
-# Carrinho
-# =======================================================================
+
+
+
 _CART_SELECT = "id, product_id, quantity, product(name, price, image_url)"
 
 
@@ -312,7 +312,7 @@ async def get_cart_item(db: AsyncClient, user_id: str, item_id: UUID) -> CartIte
         await db.table("cart")
         .select(_CART_SELECT)
         .eq("id", str(item_id))
-        .eq("user_id", user_id)  # garante posse -- nunca ver item de outro usuario
+        .eq("user_id", user_id)
         .maybe_single()
         .execute()
     )
@@ -341,9 +341,9 @@ async def remove_cart_item(db: AsyncClient, user_id: str, item_id: UUID) -> None
         raise _not_found("Item do carrinho")
 
 
-# =======================================================================
-# Frete
-# =======================================================================
+
+
+
 async def quote_cart_shipping(db: AsyncClient, user_id: str, request: ShippingQuoteRequest) -> ShippingQuoteResponse:
     cart = await get_cart(db, user_id)
     if not cart.items:
@@ -382,9 +382,9 @@ async def quote_cart_shipping(db: AsyncClient, user_id: str, request: ShippingQu
     )
 
 
-# =======================================================================
-# Cupom
-# =======================================================================
+
+
+
 async def check_coupon(db: AsyncClient, code: str, cart_subtotal: Decimal) -> CouponCheckResponse:
     result = (
         await db.table("coupons")
@@ -432,6 +432,44 @@ def _provider_payment_data(provider_order: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payments, list) or not payments or not isinstance(payments[0], dict):
         return {}
     return payments[0]
+
+
+def _provider_payments(provider_order: dict[str, Any]) -> list[dict[str, Any]]:
+    transactions = provider_order.get("transactions")
+    if not isinstance(transactions, dict):
+        return []
+    payments = transactions.get("payments")
+    if not isinstance(payments, list):
+        return []
+    if any(not isinstance(payment, dict) for payment in payments):
+        return []
+    return payments
+
+
+def _validate_provider_amount_and_currency(
+    provider_amount: Any,
+    provider_currency: Any,
+    expected_total: Any,
+) -> None:
+    try:
+        amount = Decimal(str(provider_amount))
+        total = Decimal(str(expected_total))
+    except (InvalidOperation, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="O valor retornado pelo Mercado Pago nao corresponde ao pedido.",
+        ) from exc
+
+    if (
+        not amount.is_finite()
+        or not total.is_finite()
+        or amount != total
+        or provider_currency != "BRL"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="O valor ou a moeda retornados pelo Mercado Pago nao correspondem ao pedido.",
+        )
 
 
 def _transaction_security_url(payment: dict[str, Any], method_data: dict[str, Any]) -> str | None:
@@ -579,16 +617,26 @@ async def process_mercadopago_order(
 ) -> None:
     provider_order_id = provider_order.get("id")
     external_reference = provider_order.get("external_reference")
-    if not isinstance(provider_order_id, str) or not isinstance(external_reference, str):
-        return
+    if (
+        not isinstance(provider_order_id, str)
+        or not provider_order_id.strip()
+        or not isinstance(external_reference, str)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="A resposta do Mercado Pago nao identifica a order e o pedido local.",
+        )
     try:
         local_order_id = str(UUID(external_reference))
     except ValueError:
-        return
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="A referencia externa da order do Mercado Pago e invalida.",
+        ) from None
 
     existing = (
         await admin_db.table("orders")
-        .select("id, mercadopago_order_id")
+        .select("id, total, mercadopago_order_id")
         .eq("id", local_order_id)
         .maybe_single()
         .execute()
@@ -596,30 +644,142 @@ async def process_mercadopago_order(
     if existing is None or not existing.data:
         return
     order_row = _as_dict(existing.data, field_name="pedido do checkout")
+    _validate_provider_amount_and_currency(
+        provider_order.get("total_amount"),
+        provider_order.get("currency_id"),
+        order_row.get("total"),
+    )
+
     saved_provider_id = order_row.get("mercadopago_order_id")
     if saved_provider_id and saved_provider_id != provider_order_id:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A order do Mercado Pago nao corresponde ao pedido local.",
         )
-    if not saved_provider_id:
-        await (
-            admin_db.table("orders")
-            .update({"mercadopago_order_id": provider_order_id})
-            .eq("id", local_order_id)
-            .execute()
-        )
 
-    payment = _provider_payment_data(provider_order)
+    payments = _provider_payments(provider_order)
+    payment = payments[0] if payments else {}
     provider_status = provider_order.get("status")
     provider_detail = provider_order.get("status_detail") or payment.get("status_detail")
     payment_id = payment.get("id")
 
     if provider_status == "processed" and provider_detail == "accredited":
+        if (
+            len(payments) != 1
+            or payment.get("status") != "processed"
+            or payment.get("status_detail") != "accredited"
+            or not isinstance(payment_id, str)
+            or not payment_id.strip()
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="O pagamento aprovado nao tem uma identidade verificavel.",
+            )
+        _validate_provider_amount_and_currency(
+            provider_order.get("total_paid_amount"),
+            provider_order.get("currency_id"),
+            order_row.get("total"),
+        )
+        _validate_provider_amount_and_currency(
+            payment.get("paid_amount"),
+            provider_order.get("currency_id"),
+            order_row.get("total"),
+        )
         internal_status = "approved"
     elif provider_status == "expired":
         internal_status = "expired"
-    elif provider_status in {"cancelled", "failed"}:
+    elif provider_status in {"cancelled", "canceled", "failed"}:
+        internal_status = "cancelled"
+    else:
+        internal_status = None
+
+    if not saved_provider_id:
+        saved = await (
+            admin_db.table("orders")
+            .update({"mercadopago_order_id": provider_order_id})
+            .eq("id", local_order_id)
+            .is_("mercadopago_order_id", "null")
+            .select("mercadopago_order_id")
+            .execute()
+        )
+        saved_rows = _as_list_of_dicts(getattr(saved, "data", None))
+        if not any(row.get("mercadopago_order_id") == provider_order_id for row in saved_rows):
+            current = (
+                await admin_db.table("orders")
+                .select("mercadopago_order_id")
+                .eq("id", local_order_id)
+                .maybe_single()
+                .execute()
+            )
+            if current is None or not current.data:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="O pedido local nao esta mais disponivel para vincular a order.",
+                )
+            current_data = _as_dict(current.data, field_name="pedido do checkout")
+            if current_data.get("mercadopago_order_id") != provider_order_id:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A order do Mercado Pago ja esta vinculada a outro pagamento.",
+                )
+
+    if internal_status is not None:
+        await process_payment_webhook(
+            admin_db,
+            local_order_id,
+            internal_status,
+            payment_id.strip() if isinstance(payment_id, str) else None,
+            cache,
+        )
+
+
+async def process_mercadopago_payment(
+    admin_db: AsyncClient,
+    provider_payment: dict[str, Any],
+    cache: CacheStore | None = None,
+) -> None:
+    payment_id = provider_payment.get("id")
+    external_reference = provider_payment.get("external_reference")
+    if (
+        isinstance(payment_id, bool)
+        or not isinstance(payment_id, (str, int))
+        or not str(payment_id).strip()
+        or not isinstance(external_reference, str)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="A resposta do Mercado Pago nao identifica o pagamento e o pedido local.",
+        )
+    try:
+        local_order_id = str(UUID(external_reference))
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="A referencia externa do pagamento do Mercado Pago e invalida.",
+        ) from None
+
+    existing = (
+        await admin_db.table("orders")
+        .select("id, total")
+        .eq("id", local_order_id)
+        .maybe_single()
+        .execute()
+    )
+    if existing is None or not existing.data:
+        return
+    order_row = _as_dict(existing.data, field_name="pedido do pagamento")
+    _validate_provider_amount_and_currency(
+        provider_payment.get("transaction_amount"),
+        provider_payment.get("currency_id"),
+        order_row.get("total"),
+    )
+
+    provider_status = provider_payment.get("status")
+    if provider_status == "approved":
+        internal_status = "approved"
+    elif provider_status == "expired":
+        internal_status = "expired"
+    elif provider_status in {"cancelled", "canceled"}:
         internal_status = "cancelled"
     else:
         return
@@ -628,7 +788,7 @@ async def process_mercadopago_order(
         admin_db,
         local_order_id,
         internal_status,
-        str(payment_id) if payment_id else None,
+        str(payment_id).strip(),
         cache,
     )
 
@@ -682,10 +842,6 @@ async def _complete_mercadopago_checkout(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="A order retornada pelo provedor nao corresponde ao pedido local.",
         )
-
-    await admin_db.table("orders").update(
-        {"mercadopago_order_id": provider_order_id}
-    ).eq("id", order_id).execute()
 
     await process_mercadopago_order(admin_db, provider_order, cache)
     response = _checkout_payment_response(
@@ -776,9 +932,9 @@ async def _claim_checkout_provider_attempt(
         )
 
 
-# =======================================================================
-# Checkout
-# =======================================================================
+
+
+
 async def checkout(
     db: AsyncClient,
     user: AuthenticatedUser,
@@ -1051,9 +1207,16 @@ async def process_payment_webhook(
     payment_id: str | None,
     cache: CacheStore | None = None,
 ) -> None:
-    """Chamado pela rota de webhook DEPOIS que a assinatura ja foi validada."""
+    """Internal finalizer; callers must pass only a verified provider resource."""
     if mp_status not in {"approved", "cancelled", "expired"}:
-        return  # rejected/pending attempts can be retried until the preference expires
+        return
+    if mp_status == "approved" and (
+        not isinstance(payment_id, str) or not payment_id.strip()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="O pagamento aprovado nao tem um identificador verificavel.",
+        )
 
     result = await admin_db.rpc(
         "finalize_order_stock_atomic",
@@ -1081,9 +1244,9 @@ async def process_payment_webhook(
         await cache.invalidate_tag("public:catalog:products")
 
 
-# =======================================================================
-# Pedidos (cliente)
-# =======================================================================
+
+
+
 _ORDER_SELECT = (
     "id, user_id, status, total, shipping_price, destination_cep, tracking_code, created_at, "
     "orders_items(product_id, product_name, unit_price, quantity)"
@@ -1190,7 +1353,7 @@ async def get_checkout_payment_status(
 async def create_return_request(
     db: AsyncClient, user: AuthenticatedUser, order_id: UUID, request: ReturnRequestCreate
 ) -> ReturnRequestOut:
-    order = await get_order(db, user, order_id)  # valida posse; 404/403 se nao for do usuario
+    order = await get_order(db, user, order_id)
     if order.status not in ("delivered", "shipped"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -1221,9 +1384,9 @@ async def create_return_request(
     return ReturnRequestOut(ticket_id=ticket_id, order_id=order_id, status="aberto")
 
 
-# =======================================================================
-# Area do vendedor
-# =======================================================================
+
+
+
 async def list_seller_products(db: AsyncClient, seller_id: str) -> list[ProductOut]:
     result = (
         await db.table("product")
@@ -1258,8 +1421,8 @@ async def _get_owned_product_or_403(db: AsyncClient, seller: AuthenticatedUser, 
         raise _not_found("Produto")
     payload = _as_dict(result.data, field_name="produto do vendedor")
     if payload["seller_id"] != seller.id and seller.role < 3:
-        # Impede que um vendedor edite/exclua produto de outro vendedor
-        # (IDOR) -- so o dono do produto ou um admin (role >= 3) pode agir.
+
+
         raise _forbidden()
     return payload
 
@@ -1288,8 +1451,8 @@ async def delete_seller_product(
     cache: CacheStore | None = None,
 ) -> None:
     await _get_owned_product_or_403(db, seller, product_id)
-    # Soft delete (active=False) em vez de DELETE fisico: preserva o
-    # historico de orders_items que referenciam este produto.
+
+
     await db.table("product").update({"active": False}).eq("id", str(product_id)).execute()
     if cache is not None:
         await cache.invalidate_tag("public:catalog:products")
@@ -1422,8 +1585,8 @@ async def update_order_status(
         "note": request.note,
         "changed_by": actor.id,
     }
-    # Access was verified above using the authenticated actor and the order's
-    # actual products. Use service role only for this server-owned audit write.
+
+
     result = await admin_db.table("order_status_history").insert(event_row).execute()
     payload = _as_dict(_as_list_of_dicts(result.data)[0], field_name="evento de status")
     return OrderStatusEvent(**payload)

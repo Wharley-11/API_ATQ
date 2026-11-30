@@ -33,9 +33,9 @@ from app.utils.security import COUPON_CODE_RE, normalize_cep
 Money = Decimal
 
 
-# ---------------------------------------------------------------------
-# Produto
-# ---------------------------------------------------------------------
+
+
+
 class ProductOut(BaseModel):
     id: UUID
     seller_id: UUID
@@ -57,7 +57,7 @@ class ProductCreate(BaseModel):
     stock: int = Field(ge=0)
     badge: str | None = Field(default=None, max_length=40)
     image_url: str | None = None
-    # peso/dimensoes sao necessarios para cotacao de frete (ver shipping.py)
+
     weight_kg: Money = Field(gt=0, decimal_places=3)
     height_cm: Money = Field(gt=0, decimal_places=1)
     width_cm: Money = Field(gt=0, decimal_places=1)
@@ -84,9 +84,9 @@ class ProductFeedPage(BaseModel):
     next_cursor: str | None = None
 
 
-# ---------------------------------------------------------------------
-# Carrinho
-# ---------------------------------------------------------------------
+
+
+
 class CartAddRequest(BaseModel):
     product_id: UUID
     quantity: int = Field(default=1, ge=1, le=99)
@@ -111,9 +111,9 @@ class CartOut(BaseModel):
     subtotal: Money
 
 
-# ---------------------------------------------------------------------
-# Frete
-# ---------------------------------------------------------------------
+
+
+
 class ShippingQuoteRequest(BaseModel):
     destination_cep: str
 
@@ -132,13 +132,13 @@ class ShippingOption(BaseModel):
 
 class ShippingQuoteResponse(BaseModel):
     destination_cep: str
-    address_summary: str | None = None  # preenchido via ViaCEP, se disponivel
+    address_summary: str | None = None
     options: list[ShippingOption]
 
 
-# ---------------------------------------------------------------------
-# Cupom
-# ---------------------------------------------------------------------
+
+
+
 class CouponCheckResponse(BaseModel):
     code: str
     valid: bool
@@ -147,9 +147,9 @@ class CouponCheckResponse(BaseModel):
     message: str | None = None
 
 
-# ---------------------------------------------------------------------
-# Checkout
-# ---------------------------------------------------------------------
+
+
+
 class CardCheckoutPayment(BaseModel):
     """Cartao tokenizado por MercadoPago.js; nunca enviar numero/CVV ao backend."""
 
@@ -289,9 +289,9 @@ class CheckoutPaymentStatusOut(BaseModel):
     transaction_security_url: str | None = None
 
 
-# ---------------------------------------------------------------------
-# Pedidos
-# ---------------------------------------------------------------------
+
+
+
 OrderStatus = Literal[
     "pending_payment", "paid", "processing", "shipped", "delivered", "cancelled", "returned"
 ]

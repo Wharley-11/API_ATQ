@@ -138,11 +138,11 @@ def get_mercadopago_order(order_id: str) -> dict:
     return response
 
 
-def refund_mercadopago_order(order_id: str) -> dict:
+def refund_mercadopago_order(order_id: str, payment_id: str) -> dict:
     response_status, response = _orders_api_request(
         "POST",
         f"/v1/orders/{order_id}/refund",
-        idempotency_key=f"late-payment-refund-{order_id}",
+        idempotency_key=f"late-payment-refund-{payment_id}",
     )
     if response_status not in (200, 201):
         logger.warning(
@@ -207,7 +207,7 @@ def verify_webhook_signature(
         hashlib.sha256,
     ).hexdigest()
 
-    # comparacao em tempo constante -- evita timing attack na validacao do HMAC
+
     return hmac.compare_digest(computed_hash, received_hash)
 
 

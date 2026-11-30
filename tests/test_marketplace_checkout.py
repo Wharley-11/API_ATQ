@@ -22,6 +22,54 @@ from app.utils.security import AuthenticatedUser
 
 
 class TestMarketplaceCheckout(unittest.IsolatedAsyncioTestCase):
+    def _order_provider_response(self, **overrides):
+        response = {
+            "id": "ORD-123",
+            "external_reference": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+            "total_amount": "30.00",
+            "total_paid_amount": "30.00",
+            "currency_id": "BRL",
+            "status": "processed",
+            "status_detail": "accredited",
+            "transactions": {
+                "payments": [
+                    {
+                        "id": "PAY-123",
+                        "paid_amount": "30.00",
+                        "status": "processed",
+                        "status_detail": "accredited",
+                    }
+                ]
+            },
+        }
+        response.update(overrides)
+        return response
+
+    def _order_admin_db(self):
+        admin_db = MagicMock()
+        admin_db.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute = (
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data={
+                        "id": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                        "total": "30.00",
+                        "mercadopago_order_id": None,
+                    }
+                )
+            )
+        )
+        admin_db.table.return_value.update.return_value.eq.return_value.is_.return_value.select.return_value.execute = (
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data=[{"mercadopago_order_id": "ORD-123"}]
+                )
+            )
+        )
+        admin_db.rpc.return_value.execute = AsyncMock(
+            return_value=SimpleNamespace(data=[{"action": "paid"}])
+        )
+        return admin_db
+
     async def test_only_pix_and_card_are_accepted_and_pix_expiry_matches_provider_minimum(self):
         pix_request = CheckoutRequest(
             destination_cep="01001-000",
@@ -116,7 +164,15 @@ class TestMarketplaceCheckout(unittest.IsolatedAsyncioTestCase):
             AsyncMock(return_value=SimpleNamespace(data=None))
         )
         tables["orders"].select.return_value.eq.return_value.maybe_single.return_value.execute = (
-            AsyncMock(return_value=SimpleNamespace(data={"id": "local", "mercadopago_order_id": None}))
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data={
+                        "id": "local",
+                        "total": "30.00",
+                        "mercadopago_order_id": None,
+                    }
+                )
+            )
         )
         for table_name in ("orders", "orders_items", "order_status_history", "checkout_attempts"):
             tables[table_name].insert.return_value.execute = AsyncMock(
@@ -132,6 +188,13 @@ class TestMarketplaceCheckout(unittest.IsolatedAsyncioTestCase):
         tables["orders"].update.return_value.eq.return_value.execute = AsyncMock(
             return_value=SimpleNamespace(data=None)
         )
+        tables["orders"].update.return_value.eq.return_value.is_.return_value.select.return_value.execute = (
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data=[{"mercadopago_order_id": "ORD-123"}]
+                )
+            )
+        )
         tables["cart"].delete.return_value.eq.return_value.execute = AsyncMock(
             return_value=SimpleNamespace(data=None)
         )
@@ -146,6 +209,8 @@ class TestMarketplaceCheckout(unittest.IsolatedAsyncioTestCase):
             return {
                 "id": "ORD-123",
                 "external_reference": payload["external_reference"],
+                "total_amount": "30.00",
+                "currency_id": "BRL",
                 "status": "action_required",
                 "status_detail": "waiting_transfer",
                 "transactions": {
@@ -462,6 +527,123 @@ class TestMarketplaceCheckout(unittest.IsolatedAsyncioTestCase):
         )
 
         admin_db.rpc.assert_not_called()
+
+    async def test_approved_order_requires_matching_amount_currency_and_payment_identity(self):
+        admin_db = self._order_admin_db()
+
+        await marketplace.process_mercadopago_order(
+            admin_db,
+            self._order_provider_response(),
+        )
+
+        admin_db.rpc.assert_called_once_with(
+            "finalize_order_stock_atomic",
+            {
+                "p_order_id": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                "p_mp_status": "approved",
+                "p_payment_id": "PAY-123",
+            },
+        )
+
+    async def test_approved_order_with_amount_mismatch_never_reaches_finalizer(self):
+        admin_db = self._order_admin_db()
+
+        with self.assertRaises(HTTPException) as raised:
+            await marketplace.process_mercadopago_order(
+                admin_db,
+                self._order_provider_response(total_amount="29.99"),
+            )
+
+        self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
+        admin_db.rpc.assert_not_called()
+        admin_db.table.return_value.update.assert_not_called()
+
+    async def test_partial_provider_payment_never_reaches_finalizer(self):
+        admin_db = self._order_admin_db()
+
+        with self.assertRaises(HTTPException) as raised:
+            await marketplace.process_mercadopago_order(
+                admin_db,
+                self._order_provider_response(total_paid_amount="29.99"),
+            )
+
+        self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
+        admin_db.rpc.assert_not_called()
+        admin_db.table.return_value.update.assert_not_called()
+
+    async def test_approved_order_without_payment_id_never_reaches_finalizer(self):
+        admin_db = self._order_admin_db()
+        provider_order = self._order_provider_response(
+            transactions={"payments": [{"status": "processed", "status_detail": "accredited"}]}
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            await marketplace.process_mercadopago_order(admin_db, provider_order)
+
+        self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
+        admin_db.rpc.assert_not_called()
+        admin_db.table.return_value.update.assert_not_called()
+
+    async def test_payment_notification_checks_amount_before_finalization(self):
+        admin_db = self._order_admin_db()
+        admin_db.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute = (
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data={
+                        "id": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                        "total": "30.00",
+                    }
+                )
+            )
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            await marketplace.process_mercadopago_payment(
+                admin_db,
+                {
+                    "id": "PAY-123",
+                    "external_reference": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                    "status": "approved",
+                    "transaction_amount": "30.00",
+                    "currency_id": "USD",
+                },
+            )
+
+        self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
+        admin_db.rpc.assert_not_called()
+
+    async def test_verified_payment_notification_reaches_finalizer_with_provider_id(self):
+        admin_db = self._order_admin_db()
+        admin_db.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute = (
+            AsyncMock(
+                return_value=SimpleNamespace(
+                    data={
+                        "id": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                        "total": "30.00",
+                    }
+                )
+            )
+        )
+
+        await marketplace.process_mercadopago_payment(
+            admin_db,
+            {
+                "id": "PAY-123",
+                "external_reference": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                "status": "approved",
+                "transaction_amount": "30.00",
+                "currency_id": "BRL",
+            },
+        )
+
+        admin_db.rpc.assert_called_once_with(
+            "finalize_order_stock_atomic",
+            {
+                "p_order_id": "c1fd6247-063f-4f66-87e0-8dce11b527fc",
+                "p_mp_status": "approved",
+                "p_payment_id": "PAY-123",
+            },
+        )
 
 
 if __name__ == "__main__":

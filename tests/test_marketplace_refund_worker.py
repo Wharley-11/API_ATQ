@@ -121,7 +121,7 @@ class TestMarketplaceRefundWorker(unittest.IsolatedAsyncioTestCase):
             processed = await refund_worker.process_refund_batch(admin_db)
 
         self.assertEqual(processed, 1)
-        refund_order.assert_called_once_with("mp-order-123")
+        refund_order.assert_called_once_with("mp-order-123", "payment-123")
         refund_payment.assert_not_called()
 
 

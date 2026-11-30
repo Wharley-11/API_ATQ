@@ -82,10 +82,10 @@ class SheetsService:
     def get_sheet(self, sheet_id: str) -> Optional[gspread.Spreadsheet]:
         """
         Obtém uma planilha pelo ID
-        
+
         Args:
             sheet_id: ID da planilha Google
-            
+
         Returns:
             Objeto Spreadsheet ou None
         """
@@ -103,11 +103,11 @@ class SheetsService:
     def get_worksheet(self, sheet: gspread.Spreadsheet, name: str) -> Optional[gspread.Worksheet]:
         """
         Obtém uma aba da planilha
-        
+
         Args:
             sheet: Objeto Spreadsheet
             name: Nome da aba
-            
+
         Returns:
             Objeto Worksheet ou None
         """
@@ -131,7 +131,7 @@ class SheetsService:
     ) -> bool:
         """
         Escreve transações na planilha de forma segura
-        
+
         Args:
             worksheet: Worksheet object
             transactions: Lista de transações
@@ -140,7 +140,7 @@ class SheetsService:
             value_col: Coluna de valores (padrão: B)
             date_col: Coluna de datas (opcional)
             transaction_type_col: Coluna(s) de tipo de transação (opcional)
-            
+
         Returns:
             True se sucesso, False caso contrário
         """
@@ -149,7 +149,7 @@ class SheetsService:
             return False
 
         try:
-            # Preparar dados para escrita
+
             names = [[self._sanitize_value(t.get("nome", ""))] for t in transactions]
             values = [
                 [
@@ -208,35 +208,35 @@ class SheetsService:
     ) -> bool:
         """
         Sincroniza dados com Google Sheets (padrão entradas/saídas separadas)
-        
+
         Exemplo de uso (Planilha Geral):
         - Entradas: Colunas A (nome), C (valor), D (data) a partir da linha 3
         - Saídas: Colunas E (nome), G (valor), I (data) a partir da linha 3
-        
+
         Args:
             sheet_id: ID da planilha
             worksheet_name: Nome da aba
             transactions: Transações a sincronizar (entradas ou saídas)
             **kwargs: Parâmetros opcionais (start_row, name_col, value_col, date_col,
                 transaction_type_col). Cada coluna pode ser uma letra ou lista de letras.
-            
+
         Returns:
             True se sincronização bem-sucedida
         """
         try:
             logger.info(f"Sincronizando {len(transactions)} transações")
 
-            # Obter planilha
+
             sheet = self.get_sheet(sheet_id)
             if not sheet:
                 return False
 
-            # Obter aba
+
             worksheet = self.get_worksheet(sheet, worksheet_name)
             if not worksheet:
                 return False
 
-            # Escrever transações
+
             success = self.write_transactions(worksheet, transactions, **kwargs)
 
             if success:
@@ -269,17 +269,17 @@ class SheetsService:
     ) -> bool:
         """
         Sincroniza dados com padrão COMBINADO (Pida/Calourada)
-        
+
         Padrão Pida/Calourada:
         - Nomes: Coluna K a partir da linha 5
         - Valores de ENTRADAS: Coluna L
         - Valores de SAÍDAS: Coluna M
-        
+
         Estrutura esperada:
         K5 | L5 (entrada) | M5 (saída)
         K6 | L6 (entrada) | M6 (saída)
         ...
-        
+
         Args:
             sheet_id: ID da planilha
             worksheet_name: Nome da aba
@@ -289,19 +289,19 @@ class SheetsService:
             name_col: Coluna de nomes (padrão: K)
             value_col_entradas: Coluna de valores de entrada (padrão: L)
             value_col_saidas: Coluna de valores de saída (padrão: M)
-            
+
         Returns:
             True se sincronização bem-sucedida
         """
         try:
             logger.info(f"Sincronizando padrão COMBINADO: {len(entradas)} entradas, {len(saidas)} saídas")
 
-            # Obter planilha
+
             sheet = self.get_sheet(sheet_id)
             if not sheet:
                 return False
 
-            # Obter aba
+
             worksheet = self.get_worksheet(sheet, worksheet_name)
             if not worksheet:
                 return False
@@ -335,17 +335,17 @@ class SheetsService:
                 for transaction in all_transactions
             ]
 
-            # Escrever nomes
+
             end_row = start_row + len(names_data) - 1
             worksheet.update(names_data, f"{name_col}{start_row}:{name_col}{end_row}")
             logger.debug(f"Nomes escritos em {name_col}{start_row}:{name_col}{end_row}")
 
-            # Escrever valores de entradas
+
             end_row = start_row + len(entrada_data) - 1
             worksheet.update(entrada_data, f"{value_col_entradas}{start_row}:{value_col_entradas}{end_row}")
             logger.debug(f"Entradas escritas em {value_col_entradas}{start_row}:{value_col_entradas}{end_row}")
 
-            # Escrever valores de saídas
+
             end_row = start_row + len(saida_data) - 1
             worksheet.update(saida_data, f"{value_col_saidas}{start_row}:{value_col_saidas}{end_row}")
             logger.debug(f"Saídas escritas em {value_col_saidas}{start_row}:{value_col_saidas}{end_row}")
@@ -368,11 +368,11 @@ class SheetsService:
     def get_cached_transactions(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         """
         Retorna transações em cache (última extração)
-        
+
         Args:
             limit: Número máximo de registros
             offset: Deslocamento
-            
+
         Returns:
             Lista de transações
         """
@@ -382,33 +382,33 @@ class SheetsService:
     def _sanitize_value(value: Any) -> str:
         """
         Sanitiza valores para segurança (anti-injection no Google Sheets)
-        
+
         Proteção contra CSV injection:
         - Caracteres perigosos: =, +, -, @, \t (tab), \n (newline)
         - Se valor começa com esses caracteres, adiciona aspas
-        
+
         Args:
             value: Valor a sanitizar
-            
+
         Returns:
             Valor sanitizado como string
         """
         if value is None:
             return ""
-        
+
         value_str = str(value).strip()
-        
-        # Limitar tamanho para evitar buffer overflow
+
+
         if len(value_str) > 1000:
             value_str = value_str[:1000]
             logger.warning(f"Valor truncado para 1000 caracteres")
-        
-        # Detectar caracteres perigosos no início
+
+
         dangerous_starters = ['=', '+', '-', '@', '\t', '\n']
-        
-        # Se começa com caractere perigoso, prefixar com aspas
+
+
         if any(value_str.startswith(char) for char in dangerous_starters):
             value_str = "'" + value_str
             logger.debug(f"Valor sanitizado (caractere perigoso detectado)")
-        
+
         return value_str

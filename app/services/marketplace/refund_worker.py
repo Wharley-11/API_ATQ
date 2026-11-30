@@ -67,7 +67,7 @@ async def process_refund_batch(admin_db: AsyncClient) -> int:
             )
             if provider_order_id:
                 refund = await asyncio.to_thread(
-                    refund_mercadopago_order, provider_order_id
+                    refund_mercadopago_order, provider_order_id, payment_id
                 )
             else:
                 refund = await asyncio.to_thread(refund_payment, payment_id)

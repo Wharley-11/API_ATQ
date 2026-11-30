@@ -1,15 +1,15 @@
-// typewriter.js
-// Vanilla port of the Typewriter effect (types/deletes through a list of
-// words, looping). Cursor blink is a CSS animation (see style.css:
-// @keyframes atq-cursor-blink) instead of framer-motion.
-//
-// Usage:
-//   import { initTypewriter } from "./typewriter.js";
-//   initTypewriter(document.getElementById("feature-typer"), {
-//     prefix: "Focado em: ",
-//     texts: ["Automação", "Comunicação", "Novidades", "Produtos"],
-//     typedColor: "#6d5efc",
-//   });
+
+
+
+
+
+
+
+
+
+
+
+
 
 export function initTypewriter(el, options = {}) {
     const {
@@ -86,7 +86,7 @@ export function initTypewriter(el, options = {}) {
                     tick();
                 }, holdMs);
             }
-            // Single word, fully typed → stay put (matches source behavior).
+
         } else {
             if (typed.textContent.length > 0) {
                 typed.textContent = typed.textContent.slice(0, -1);

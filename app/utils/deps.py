@@ -4,7 +4,7 @@ app/utils/deps.py -- Dependencias de autenticação e autorização (FastAPI Dep
     Como o app e o banco de dados trata os clients com uma hierarquia de funções, dadas por:
     role em profiles, há uma convenção de papel: cliente (padrão); vendedor (seller) e admin
     1. Vendedor: pode gerenciar produtos e ver os pedidos PRÓPRIOS
-    2. Admin: além das funções do vendedor, pode alterar status de qualquer pedido e acessar tudo 
+    2. Admin: além das funções do vendedor, pode alterar status de qualquer pedido e acessar tudo
 
     Cada dependência, devolve "AuthenticatedUser" (ver security.py) ou lança 401/403.
     (deixou de ser usado o get_current_user na primeira versão)
@@ -39,7 +39,7 @@ async def get_current_user_optional(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: AsyncClient = Depends(get_db),
 ) -> AuthenticatedUser | None:
-    # Para rotas publicas que mudam de comportamento se o usuario estiver logado -- Recomendação da IA
+
     if credentials is None:
         return None
     try:
@@ -65,6 +65,6 @@ def require_role(minimum_role: int):
     return _dependency
 
 
-# Atalhos usados nas rotas
+
 require_seller = require_role(2)
 require_admin = require_role(3)

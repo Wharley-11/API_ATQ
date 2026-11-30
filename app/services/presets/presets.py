@@ -4,15 +4,15 @@ PRESETS = {
         "worksheet_name": "2026.2",
         "entradas": {
             "start_row": 3,
-            "name_col": "A",   # Nome
-            "value_col": "C",  # Valor
-            "date_col": "D"    # Data
+            "name_col": "A",
+            "value_col": "C",
+            "date_col": "D"
         },
         "saidas": {
             "start_row": 3,
-            "name_col": "F",   # Nome
-            "value_col": "H",  # Valor
-            "date_col": "I39"    # Data
+            "name_col": "F",
+            "value_col": "H",
+            "date_col": "I39"
         },
         "modo": 1
     },
@@ -21,12 +21,10 @@ PRESETS = {
         "worksheet_name": "MARÇO",
         "combined": {
             "start_row": 5,
-            "name_col": "P",              # Nome (entradas e saídas)
-            "value_col_entradas": "M",    # Valor entradas
-            "value_col_saidas": "N"       # Valor saídas
+            "name_col": "P",
+            "value_col_entradas": "M",
+            "value_col_saidas": "N"
         },
         "modo": 2
     }
 }
-
-# FRONTEND ENVIA: 1 para Extrato Bancário Infinite Pay; 2 para Relatório de Vendas Inifinite Pay
