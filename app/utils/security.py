@@ -1,27 +1,3 @@
-"""
-app/utils/security.py Função: núcleo de segurança e performance de auth.py
-
-    reestruturei a forma de autenticação em rotas, invés de chamar:
-    supabase.auth.get_user(token) agora verifica assinatura JWT localmente
-    otimização grande de processamento
-
-    novos métodos de segurança adotados:
-    1. Access tokens possuem vida curta (configurar no supabase p/ 30min)
-    Refresh token (possui vida longa) é revogado instantaneamente no logout,
-    o que impede a renovação, mas o acess token (já emitido) continua válido
-    até expirar.
-    Caso aconteça um usuário ser banido, no banco de dados há a coluna
-    tokens_valid_after (timestamp). Cada request, depois da validação da
-    assinatura JWT, é comparado o claim "iat" (issued-at) do token com essa coluna;
-    se o token for emitido antes do timestamp, ele é rejeitado mesmo tendo
-    uma assinatura válida. Logo, basta um update p/ derrubar todas as sessões do usuário
-
-    2. NUNCA aceitar none, tendo uma lista de algoritmos permitidos ("ALLOWED_ALGORITHMS")
-    SEMPRE validar "aud" (audience) e "exp" (expiração), embora que o PyJWT faça isso,
-    é bom checar de forma explicita
-    SEMPRE emitir mensagens de erro genéricas
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -45,13 +21,11 @@ def _as_dict(value: object | None) -> dict[str, object]:
     return value if isinstance(value, dict) else {}
 
 
-
 limiter = Limiter(
     key_func=get_remote_address,
     storage_uri=settings.redis_url or "memory://",
     in_memory_fallback_enabled=bool(settings.redis_url),
 )
-
 
 
 ALLOWED_ALGORITHMS = ["RS256", "ES256", "HS256"]
@@ -60,16 +34,10 @@ JWT_AUDIENCE = "authenticated"
 _jwks_url = f"{settings.database_url}/auth/v1/.well-known/jwks.json"
 
 
-
 _jwks_client = jwt.PyJWKClient(_jwks_url, cache_jwk_set=True, lifespan=300)
 
 
 def _decode_jwt(token: str) -> dict:
-    """
-    Decodifica e valida um access token emitido pelo Supabase Auth,
-    inteiramente em memoria (sem chamada de rede na maioria dos casos).
-    Lança jwt.PyJWTError (ou subclasses) em qualquer falha de validação.
-    """
     if settings.supabase_jwt_secret:
         return jwt.decode(
             token,
@@ -77,7 +45,6 @@ def _decode_jwt(token: str) -> dict:
             algorithms=["HS256"],
             audience=JWT_AUDIENCE,
         )
-
 
     signing_key = _jwks_client.get_signing_key_from_jwt(token)
     return jwt.decode(
@@ -90,7 +57,6 @@ def _decode_jwt(token: str) -> dict:
 
 @dataclass(frozen=True, slots=True)
 class AuthenticatedUser:
-
 
     id: str
     email: str | None
@@ -106,14 +72,6 @@ _GENERIC_AUTH_ERROR = HTTPException(
 
 
 async def resolve_authenticated_user(token: str, db: AsyncClient) -> AuthenticatedUser:
-    """
-    Valida o JWT localmente, carrega "role" e "tokens_valid_after" do perfil
-    em uma única query (não precisa fazer uma chamda extra).
-
-    Há uma consulta ao postgres vis postgrest, para autorização do usuário
-    (seller ou admin) que várias rotas necessitam. Talvez possa sofrer mudança
-    casa o funcionamento do app seja diferente do que está estruturado
-    """
     try:
         payload = _decode_jwt(token)
     except jwt.PyJWTError:
@@ -147,7 +105,6 @@ async def resolve_authenticated_user(token: str, db: AsyncClient) -> Authenticat
     if isinstance(valid_after, str) and valid_after:
         valid_after_dt = datetime.fromisoformat(valid_after.replace("Z", "+00:00"))
         if issued_at < valid_after_dt:
-
 
             raise _GENERIC_AUTH_ERROR
 
@@ -205,15 +162,12 @@ def verify_confirm_page_token(token: str | None) -> bool:
     return 0 <= age_seconds <= _CONFIRM_PAGE_TOKEN_MAX_AGE
 
 
-
-
 _PASSWORD_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).{8,72}$")
 
 
 def is_strong_password(password: str) -> bool:
 
     return bool(_PASSWORD_RE.match(password))
-
 
 
 CEP_RE = re.compile(r"^\d{5}-?\d{3}$")

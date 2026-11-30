@@ -1,16 +1,3 @@
-"""
-app/routes/profile.py -- Perfil do usuario logado.
-
-O arquivo original importava `templates` de `app.main` (import circular:
-main.py importa este modulo, e este modulo importava de volta de
-main.py) e retornava trechos de HTML soltos -- resquicio de uma versao
-que talvez tenha servido paginas server-side. Como esta API alimenta o
-app Flet (que consome JSON), as rotas abaixo sao JSON puro. Se no futuro
-voce quiser paginas HTML server-side (ex.: um painel web), crie um router
-separado (`app/routes/web.py`) que importa `templates` de `app.config`
-diretamente -- nunca de `app.main`.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -62,7 +49,6 @@ async def update_my_profile(
     try:
         await db.table("profiles").update(payload).eq("id", user.id).execute()
     except APIError as exc:
-
 
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nome de usuario ja esta em uso.") from exc
 

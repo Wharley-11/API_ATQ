@@ -1,28 +1,7 @@
-"""
-app/routes/auth.py -- Autenticação.
-
-O que esse código está estruturado a fazer:
-    1. Rate limiting; protege contra força bruta e credential stuffing
-    2. Mensagens de erro genericas
-    3. Cadastro é transacional, ou seja, caso a criação do perfil falhe depois
-    de um sign up, o usuário recem criado é deletado (rollback manual), evitando
-    contas fantasmas sem perfil
-    4. Cadastro retorna tokens (Formato que APIClient do app flet deve esperar... - AuthResult)
-    5. /auth/refresh: revoga o access token usando o refresh token, sem pedir senha
-    6. /auth/logout: revoga o refresh token no supabase e marca tokens_valid_after no perfil,
-    invalidando também o access token atual mesmo antes dele expirar (analisar security.py p/ mais info)
-    7. /auth/confirm: lê token_hash e type gerados pelo link de confirmação do supabase, executa verify_otp,
-    cria cookies de sessão (access_token, refresh_token, sb-access-token, sb-refresh-token) e por fim,
-    redireciona com segurança para /auth/confirmed
-    8. /auth/confirmed: pagina html de destino padrão após confirmação, com CTA para reabrir o app via
-    deep link. Detalhe, só vai renderizar caso o token 't' é valido e recente (p/ mais detalhes: make_confirm_page_token
-    verify_confirm_page_token em security.py), acessando direto pela url, cai em 404
-
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -40,6 +19,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _INVALID_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="E-mail ou senha invalidos."
 )
+_VALID_OTP_TYPES: dict[str, Literal["email", "signup", "recovery", "magiclink", "invite", "email_change"]] = {
+    "email": "email",
+    "signup": "signup",
+    "recovery": "recovery",
+    "magiclink": "magiclink",
+    "invite": "invite",
+    "email_change": "email_change",
+}
 
 
 def _is_safe_redirect(url: str) -> bool:
@@ -52,7 +39,6 @@ def _is_safe_redirect(url: str) -> bool:
     if not parsed.scheme and not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//"):
         return True
 
-
     if parsed.scheme in ("http", "https") and parsed.netloc:
         origin = f"{parsed.scheme}://{parsed.netloc}"
         if origin in settings.cors_allowed_origins:
@@ -62,7 +48,6 @@ def _is_safe_redirect(url: str) -> bool:
 
 
 def _set_auth_cookies(response: Response, session, is_secure: bool) -> None:
-    """Configura os cookies de sessao no response com atributos de seguranca."""
     cookie_kwargs = {
         "httponly": True,
         "secure": is_secure,
@@ -129,7 +114,6 @@ async def register(
         )
     except Exception as e:
 
-
         print("DEBUG name:", repr(user_data.name), "type:", type(user_data.name))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não foi possivel concluir o cadastro.")
 
@@ -146,8 +130,6 @@ async def register(
         "role": "customer",
 
     }
-
-
 
     try:
         await admin_db.table("profiles").update(profile_row).eq("id", new_user_id).execute()
@@ -221,22 +203,14 @@ async def confirm(
     next: str = Query("/auth/confirmed", description="Caminho ou URL para redirecionamento após confirmação"),
     db: AsyncClient = Depends(get_db),
 ):
-    """
-    Confirma o e-mail ou sessão via OTP gerado pelo Supabase.
-    Lê 'token_hash' e 'type' gerados pelo GET /auth/confirm?token_hash=...&type=email&next=/auth/confirmed,
-    executa o `verify_otp`, cria os cookies/sessao e redireciona com segurança para o 'next'.
-    Ainda repensar a necessidade dos cookies visto que API não vai fazer aproveito disso.
-    Talvez um dashboard da API?
-    """
     if not token_hash:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Parâmetro token_hash e obrigatório.",
         )
 
-    valid_types = {"email", "signup", "recovery", "magiclink", "invite", "email_change"}
-    clean_type = type.lower()
-    if clean_type not in valid_types:
+    otp_type = _VALID_OTP_TYPES.get(type.lower())
+    if otp_type is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Tipo de confirmacao invalido: '{type}'.",
@@ -244,7 +218,7 @@ async def confirm(
 
     try:
         auth_response = await db.auth.verify_otp(
-            {"token_hash": token_hash, "type": clean_type}  # type: ignore[arg-type]
+            {"token_hash": token_hash, "type": otp_type}
         )
     except Exception as exc:
         raise HTTPException(
@@ -260,7 +234,6 @@ async def confirm(
 
     target_url = next if _is_safe_redirect(next) else "/login"
     is_secure = settings.environment == "production" or request.url.scheme == "https"
-
 
     accept = request.headers.get("accept", "").lower()
     if "application/json" in accept and "text/html" not in accept:
@@ -285,16 +258,13 @@ async def confirm(
             _set_auth_cookies(json_resp, auth_response.session, is_secure)
         return json_resp
 
-
     if not auth_response.session:
         sep = "&" if "?" in target_url else "?"
         target_url = f"{target_url}{sep}confirmed=true"
 
-
     if urlparse(target_url).path == "/auth/confirmed":
         sep = "&" if "?" in target_url else "?"
         target_url = f"{target_url}{sep}t={make_confirm_page_token()}"
-
 
     response = RedirectResponse(url=target_url, status_code=status.HTTP_303_SEE_OTHER)
     if auth_response.session:
@@ -305,11 +275,6 @@ async def confirm(
 
 @router.get("/confirmed", response_class=HTMLResponse, include_in_schema=False)
 async def confirmed(request: Request, t: str | None = Query(None)):
-    """
-    Problema documentado em utils, mas: para bloquear qualquer usuário acessar /confirmed,
-    foi criado um token HMAC em deps e um leitor. O token é redirecionado para /confirmed
-    carregando o token, e assim cai na página correta, caso contrário, 404
-    """
     if not verify_confirm_page_token(t):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return templates.TemplateResponse(name="email_confirmed.html", request=request, context={})
@@ -325,9 +290,6 @@ async def logout(
         await admin_db.auth.admin.sign_out(user.id)
     except Exception:
         pass
-
-
-
 
     await admin_db.table("profiles").update(
         {"tokens_valid_after": datetime.now(timezone.utc).isoformat()}

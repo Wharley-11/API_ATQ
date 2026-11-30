@@ -1,27 +1,3 @@
-"""
-app/services/marketplace/client.py -- Regras de negocio do marketplace.
-
-Principios de seguranca aplicados em TODO este arquivo (nao repetidos em
-cada funcao):
-    - Nenhum preco/total e aceito vindo do cliente. Tudo e recalculado a
-      partir do banco (`product.price` no momento da consulta).
-    - Toda operacao de escrita em `product`/`orders` verifica posse
-      (seller_id / user_id) antes de agir -- nunca confia apenas em o
-      usuario estar autenticado.
-    - O carrinho nao reserva estoque. No checkout, `reserve_order_stock_atomic`
-      debita todos os itens em uma unica transacao; o webhook confirma a reserva
-      ou a libera, e reservas expiradas sao estornadas pelo job do banco.
-
-Paginacao por cursor (nao por OFFSET):
-    O feed de `/products` original usava `.range(start, end)` (OFFSET).
-    OFFSET fica progressivamente mais lento a medida que a pagina aumenta,
-    porque o Postgres precisa varrer e descartar todas as linhas anteriores
-    antes de chegar na pagina pedida. Cursor (`WHERE (created_at, id) <
-    (cursor_created_at, cursor_id) ORDER BY created_at DESC, id DESC LIMIT
-    n`) tem custo constante independente da pagina, desde que exista um
-    indice composto em (created_at, id) -- ver db/schema_additions.sql.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -123,10 +99,6 @@ def _cart_rpc_error(exc: APIError, function_name: str) -> HTTPException:
     )
 
 
-
-
-
-
 def _encode_cursor(created_at: str, product_id: str) -> str:
     raw = json.dumps([created_at, product_id]).encode()
     return base64.urlsafe_b64encode(raw).decode()
@@ -160,9 +132,6 @@ def _catalog_cache_key(resource: str, parameters: dict[str, object]) -> str:
     return f"atq:cache:public:catalog:{resource}:{digest}"
 
 
-
-
-
 async def list_products(
     db: AsyncClient,
     cursor: str | None,
@@ -193,7 +162,6 @@ async def list_products(
     )
     if cursor_values:
         created_at, product_id = cursor_values
-
 
         query = query.or_(
             f"created_at.lt.{created_at},and(created_at.eq.{created_at},id.lt.{product_id})"
@@ -256,9 +224,6 @@ async def get_product(
     return response
 
 
-
-
-
 _CART_SELECT = "id, product_id, quantity, product(name, price, image_url)"
 
 
@@ -286,12 +251,6 @@ async def get_cart(db: AsyncClient, user_id: str) -> CartOut:
 
 
 async def add_to_cart(db: AsyncClient, user_id: str, product_id: UUID, quantity: int) -> CartItemOut:
-    """
-    Usa a funcao Postgres `add_to_cart_atomic` (ver db/add_to_cart_atomic.sql):
-    valida a quantidade contra o estoque atual e faz upsert em uma unica
-    transacao. O carrinho nao reserva unidades; a reserva autoritativa,
-    incluindo todos os itens, acontece atomicamente no checkout.
-    """
     try:
         result = await db.rpc(
             "add_to_cart_atomic",
@@ -341,9 +300,6 @@ async def remove_cart_item(db: AsyncClient, user_id: str, item_id: UUID) -> None
         raise _not_found("Item do carrinho")
 
 
-
-
-
 async def quote_cart_shipping(db: AsyncClient, user_id: str, request: ShippingQuoteRequest) -> ShippingQuoteResponse:
     cart = await get_cart(db, user_id)
     if not cart.items:
@@ -380,9 +336,6 @@ async def quote_cart_shipping(db: AsyncClient, user_id: str, request: ShippingQu
     return ShippingQuoteResponse(
         destination_cep=request.destination_cep, address_summary=address_summary, options=options
     )
-
-
-
 
 
 async def check_coupon(db: AsyncClient, code: str, cart_subtotal: Decimal) -> CouponCheckResponse:
@@ -932,9 +885,6 @@ async def _claim_checkout_provider_attempt(
         )
 
 
-
-
-
 async def checkout(
     db: AsyncClient,
     user: AuthenticatedUser,
@@ -1207,7 +1157,6 @@ async def process_payment_webhook(
     payment_id: str | None,
     cache: CacheStore | None = None,
 ) -> None:
-    """Internal finalizer; callers must pass only a verified provider resource."""
     if mp_status not in {"approved", "cancelled", "expired"}:
         return
     if mp_status == "approved" and (
@@ -1242,9 +1191,6 @@ async def process_payment_webhook(
         "refund_manual_review",
     }:
         await cache.invalidate_tag("public:catalog:products")
-
-
-
 
 
 _ORDER_SELECT = (
@@ -1384,9 +1330,6 @@ async def create_return_request(
     return ReturnRequestOut(ticket_id=ticket_id, order_id=order_id, status="aberto")
 
 
-
-
-
 async def list_seller_products(db: AsyncClient, seller_id: str) -> list[ProductOut]:
     result = (
         await db.table("product")
@@ -1422,7 +1365,6 @@ async def _get_owned_product_or_403(db: AsyncClient, seller: AuthenticatedUser, 
     payload = _as_dict(result.data, field_name="produto do vendedor")
     if payload["seller_id"] != seller.id and seller.role < 3:
 
-
         raise _forbidden()
     return payload
 
@@ -1452,14 +1394,12 @@ async def delete_seller_product(
 ) -> None:
     await _get_owned_product_or_403(db, seller, product_id)
 
-
     await db.table("product").update({"active": False}).eq("id", str(product_id)).execute()
     if cache is not None:
         await cache.invalidate_tag("public:catalog:products")
 
 
 async def list_seller_orders(admin_db: AsyncClient, seller_id: str) -> list[SellerOrderOut]:
-    """Pedidos de fulfillment do vendedor, incluindo somente os itens dele."""
     seller_products = (
         await admin_db.table("product")
         .select("id")
@@ -1517,7 +1457,6 @@ async def update_order_status(
     order_id: UUID,
     request: OrderStatusUpdateRequest,
 ) -> OrderStatusEvent:
-    """Vendedor (dono de ao menos um item do pedido) ou admin (role >= 3)."""
     order_result = (
         await admin_db.table("orders")
         .select("id, status")
@@ -1585,7 +1524,6 @@ async def update_order_status(
         "note": request.note,
         "changed_by": actor.id,
     }
-
 
     result = await admin_db.table("order_status_history").insert(event_row).execute()
     payload = _as_dict(_as_list_of_dicts(result.data)[0], field_name="evento de status")

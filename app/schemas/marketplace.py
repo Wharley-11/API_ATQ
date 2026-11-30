@@ -1,25 +1,3 @@
-"""
-app/schemas/marketplace.py -- Schemas do marketplace (produtos, carrinho,
-frete, cupom, checkout, pedidos, devolucoes).
-
-Decisoes de modelagem que valem explicar:
-    - IDs de produto/pedido/item sao `UUID`, nunca `str` cru ou inteiro
-      sequencial. Alem de ser o padrao do Postgres/Supabase (coluna
-      `uuid default gen_random_uuid()`), IDs sequenciais permitem um
-      ataque de enumeracao trivial (um cliente mal-intencionado consegue
-      "varrer" /product/1, /product/2, ... e descobrir todo o catalogo,
-      inclusive produtos ainda nao publicados). UUID como path param tambem
-      da validacao de formato gratis via Pydantic -- uma string malformada
-      nunca chega a virar uma query no banco.
-    - Dinheiro usa `Decimal`, nunca `float`. `float` tem erro de
-      arredondamento binario (0.1 + 0.2 != 0.3) -- inaceitavel para preco/
-      troco/desconto. `Decimal` com `decimal_places=2` e o padrao correto.
-    - Nenhum schema de request de checkout aceita um total "pronto" vindo
-      do cliente. O total e sempre recalculado no servidor a partir dos
-      precos atuais no banco -- ver client.py. Isso fecha uma classe
-      inteira de fraude (adulterar o preco no client antes de enviar).
-"""
-
 from __future__ import annotations
 
 from decimal import Decimal
@@ -31,9 +9,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, fie
 from app.utils.security import COUPON_CODE_RE, normalize_cep
 
 Money = Decimal
-
-
-
 
 
 class ProductOut(BaseModel):
@@ -65,7 +40,6 @@ class ProductCreate(BaseModel):
 
 
 class ProductUpdate(BaseModel):
-    """Todos os campos opcionais -- so atualiza o que for enviado (PATCH)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=160)
     brand: str | None = Field(default=None, max_length=80)
@@ -78,13 +52,9 @@ class ProductUpdate(BaseModel):
 
 
 class ProductFeedPage(BaseModel):
-    """Resposta paginada por cursor (ver client.py sobre por que nao offset)."""
 
     items: list[ProductOut]
     next_cursor: str | None = None
-
-
-
 
 
 class CartAddRequest(BaseModel):
@@ -111,9 +81,6 @@ class CartOut(BaseModel):
     subtotal: Money
 
 
-
-
-
 class ShippingQuoteRequest(BaseModel):
     destination_cep: str
 
@@ -136,9 +103,6 @@ class ShippingQuoteResponse(BaseModel):
     options: list[ShippingOption]
 
 
-
-
-
 class CouponCheckResponse(BaseModel):
     code: str
     valid: bool
@@ -147,11 +111,7 @@ class CouponCheckResponse(BaseModel):
     message: str | None = None
 
 
-
-
-
 class CardCheckoutPayment(BaseModel):
-    """Cartao tokenizado por MercadoPago.js; nunca enviar numero/CVV ao backend."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -287,9 +247,6 @@ class CheckoutPaymentStatusOut(BaseModel):
     qr_code_base64: str | None = None
     ticket_url: str | None = None
     transaction_security_url: str | None = None
-
-
-
 
 
 OrderStatus = Literal[

@@ -134,7 +134,6 @@ async def process_preset(
 
         preset_config = PRESETS[preset_name]
 
-
         pdf_content = await file.read()
         if not pdf_content:
             raise ValueError("Arquivo PDF vazio")
@@ -161,10 +160,8 @@ async def process_preset(
         if not transacoes:
             raise ValueError("Nenhuma transação reconhecida no PDF")
 
-
         sheet_id = preset_config["sheet_id"]
         worksheet_name = preset_config["worksheet_name"]
-
 
         modo = preset_config.get("modo")
         if modo == 2:
@@ -186,7 +183,6 @@ async def process_preset(
             entradas_config = preset_config.get("entradas", {})
             saidas_config = preset_config.get("saidas", {})
 
-
             if entradas:
                 success_entradas = sheets_service.sync_data(
                     sheet_id=sheet_id,
@@ -199,7 +195,6 @@ async def process_preset(
                 )
             else:
                 success_entradas = True
-
 
             if success_entradas and saidas:
                 success_saidas = sheets_service.sync_data(
@@ -291,16 +286,13 @@ async def process_advanced(
             configured_columns.add(column)
             configs_by_category[category].setdefault(field, []).append(column)
 
-
         if not sheet_id or not worksheet_name or not pdf_type:
             raise ValueError("sheet_id, worksheet_name e pdf_type são obrigatórios")
         effective_start_row = start_row if start_row is not None else 3
 
-
         pdf_content = await file.read()
         if not pdf_content:
             raise ValueError("Arquivo PDF vazio")
-
 
         if pdf_type == 1:
             transactions = pdf_service.extract_transactions(pdf_content, pdf_type)
@@ -311,7 +303,6 @@ async def process_advanced(
 
         if not transactions:
             raise ValueError("Nenhuma transação extraída do PDF")
-
 
         entradas = [t for t in transactions if t.get("valor", 0) > 0]
         saidas = [t for t in transactions if t.get("valor", 0) < 0]
@@ -376,16 +367,6 @@ async def process_advanced(
 
 @router.get("/api/transactions")
 async def get_transactions(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-    """
-    Retorna transações em cache (última extração)
-
-    Args:
-        limit: Número máximo de registros (1-500)
-        offset: Deslocamento
-
-    Returns:
-        Lista de transações
-    """
     transactions = sheets_service.get_cached_transactions(limit, offset)
     return {
         "transactions": transactions,

@@ -1,19 +1,3 @@
-"""
-app/schemas/auth.py -- Schemas de autenticacao.
-
-Mudancas em relacao a versao anterior:
-    - `password` agora e `SecretStr`: o Pydantic mascara o valor em
-      `repr()`/logs por padrao (`SecretStr('**********')`), reduzindo o
-      risco de a senha vazar acidentalmente em um log de erro. Ainda e
-      responsabilidade de quem consome o valor chamar `.get_secret_value()`
-      no lugar certo e nao logar esse retorno.
-    - Validacao de forca de senha via `field_validator` (usa a mesma regra
-      de app/utils/security.py, entao login e cadastro nunca divergem).
-    - `TokenResponse` centraliza o formato de retorno de login/registro/
-      refresh -- e o mesmo shape que o ApiClient do app Flet ja espera
-      (token, user_id, display_name), so que explicito e documentado aqui.
-"""
-
 from __future__ import annotations
 
 from datetime import date
@@ -44,7 +28,6 @@ class UserRegisterSchema(BaseModel):
         if not value or not str(value).strip():
             raise ValueError("O nome é um campo obrigatório a ser preenchido")
         return value
-
 
 
 class UserLoginSchema(BaseModel):

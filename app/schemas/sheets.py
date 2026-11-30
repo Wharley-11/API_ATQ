@@ -59,7 +59,6 @@ class SyncRequest(BaseModel):
 
 
 class APIResponse(BaseModel):
-    """Resposta padrão da API"""
     success: bool
     message: str
     data: Optional[dict] = None

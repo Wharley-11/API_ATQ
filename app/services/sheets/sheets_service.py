@@ -1,7 +1,3 @@
-"""
-Serviço de Integração com Google Sheets
-Sincronização segura de transações com suporte a múltiplos padrões
-"""
 import gspread
 from google.oauth2.service_account import Credentials
 from google.auth.exceptions import TransportError as GoogleTransportError
@@ -16,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class GoogleSheetsConnectionError(Exception):
-    """Erro de transporte ao conectar aos serviços do Google."""
+    pass
 
 
 def _is_connection_error(error: BaseException) -> bool:
@@ -52,7 +48,6 @@ def _is_connection_error(error: BaseException) -> bool:
 
 
 class SheetsService:
-    """Gerencia integração com Google Sheets"""
 
     def __init__(self, credentials_path: str = ""):
         self.credentials_path = credentials_path or settings.google_credentials_file
@@ -61,7 +56,6 @@ class SheetsService:
 
     @property
     def client(self) -> gspread.Client:
-        """Lazy load do cliente gspread com autenticação"""
         if self._client is None:
             try:
                 creds = Credentials.from_service_account_file(
@@ -80,15 +74,6 @@ class SheetsService:
         return self._client
 
     def get_sheet(self, sheet_id: str) -> Optional[gspread.Spreadsheet]:
-        """
-        Obtém uma planilha pelo ID
-
-        Args:
-            sheet_id: ID da planilha Google
-
-        Returns:
-            Objeto Spreadsheet ou None
-        """
         try:
             sheet = self.client.open_by_key(sheet_id)
             logger.info(f"Planilha carregada: {sheet.title}")
@@ -101,16 +86,6 @@ class SheetsService:
             return None
 
     def get_worksheet(self, sheet: gspread.Spreadsheet, name: str) -> Optional[gspread.Worksheet]:
-        """
-        Obtém uma aba da planilha
-
-        Args:
-            sheet: Objeto Spreadsheet
-            name: Nome da aba
-
-        Returns:
-            Objeto Worksheet ou None
-        """
         try:
             worksheet = sheet.worksheet(name)
             logger.info(f"Aba obtida: {name}")
@@ -129,21 +104,6 @@ class SheetsService:
         date_col: Optional[Union[str, List[str]]] = "C",
         transaction_type_col: Optional[Union[str, List[str]]] = None
     ) -> bool:
-        """
-        Escreve transações na planilha de forma segura
-
-        Args:
-            worksheet: Worksheet object
-            transactions: Lista de transações
-            start_row: Linha inicial (padrão: 2)
-            name_col: Coluna de nomes (padrão: A)
-            value_col: Coluna de valores (padrão: B)
-            date_col: Coluna de datas (opcional)
-            transaction_type_col: Coluna(s) de tipo de transação (opcional)
-
-        Returns:
-            True se sucesso, False caso contrário
-        """
         if not transactions:
             logger.warning("Nenhuma transação para escrever")
             return False
@@ -206,36 +166,16 @@ class SheetsService:
         transactions: List[Dict[str, Any]],
         **kwargs
     ) -> bool:
-        """
-        Sincroniza dados com Google Sheets (padrão entradas/saídas separadas)
-
-        Exemplo de uso (Planilha Geral):
-        - Entradas: Colunas A (nome), C (valor), D (data) a partir da linha 3
-        - Saídas: Colunas E (nome), G (valor), I (data) a partir da linha 3
-
-        Args:
-            sheet_id: ID da planilha
-            worksheet_name: Nome da aba
-            transactions: Transações a sincronizar (entradas ou saídas)
-            **kwargs: Parâmetros opcionais (start_row, name_col, value_col, date_col,
-                transaction_type_col). Cada coluna pode ser uma letra ou lista de letras.
-
-        Returns:
-            True se sincronização bem-sucedida
-        """
         try:
             logger.info(f"Sincronizando {len(transactions)} transações")
-
 
             sheet = self.get_sheet(sheet_id)
             if not sheet:
                 return False
 
-
             worksheet = self.get_worksheet(sheet, worksheet_name)
             if not worksheet:
                 return False
-
 
             success = self.write_transactions(worksheet, transactions, **kwargs)
 
@@ -267,40 +207,12 @@ class SheetsService:
         value_col_entradas: str = "L",
         value_col_saidas: str = "M"
     ) -> bool:
-        """
-        Sincroniza dados com padrão COMBINADO (Pida/Calourada)
-
-        Padrão Pida/Calourada:
-        - Nomes: Coluna K a partir da linha 5
-        - Valores de ENTRADAS: Coluna L
-        - Valores de SAÍDAS: Coluna M
-
-        Estrutura esperada:
-        K5 | L5 (entrada) | M5 (saída)
-        K6 | L6 (entrada) | M6 (saída)
-        ...
-
-        Args:
-            sheet_id: ID da planilha
-            worksheet_name: Nome da aba
-            entradas: Lista de transações de entrada (valores positivos)
-            saidas: Lista de transações de saída (valores negativos)
-            start_row: Linha inicial (padrão: 5)
-            name_col: Coluna de nomes (padrão: K)
-            value_col_entradas: Coluna de valores de entrada (padrão: L)
-            value_col_saidas: Coluna de valores de saída (padrão: M)
-
-        Returns:
-            True se sincronização bem-sucedida
-        """
         try:
             logger.info(f"Sincronizando padrão COMBINADO: {len(entradas)} entradas, {len(saidas)} saídas")
-
 
             sheet = self.get_sheet(sheet_id)
             if not sheet:
                 return False
-
 
             worksheet = self.get_worksheet(sheet, worksheet_name)
             if not worksheet:
@@ -335,16 +247,13 @@ class SheetsService:
                 for transaction in all_transactions
             ]
 
-
             end_row = start_row + len(names_data) - 1
             worksheet.update(names_data, f"{name_col}{start_row}:{name_col}{end_row}")
             logger.debug(f"Nomes escritos em {name_col}{start_row}:{name_col}{end_row}")
 
-
             end_row = start_row + len(entrada_data) - 1
             worksheet.update(entrada_data, f"{value_col_entradas}{start_row}:{value_col_entradas}{end_row}")
             logger.debug(f"Entradas escritas em {value_col_entradas}{start_row}:{value_col_entradas}{end_row}")
-
 
             end_row = start_row + len(saida_data) - 1
             worksheet.update(saida_data, f"{value_col_saidas}{start_row}:{value_col_saidas}{end_row}")
@@ -366,46 +275,20 @@ class SheetsService:
             return False
 
     def get_cached_transactions(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
-        """
-        Retorna transações em cache (última extração)
-
-        Args:
-            limit: Número máximo de registros
-            offset: Deslocamento
-
-        Returns:
-            Lista de transações
-        """
         return self._cached_transactions[offset:offset + limit]
 
     @staticmethod
     def _sanitize_value(value: Any) -> str:
-        """
-        Sanitiza valores para segurança (anti-injection no Google Sheets)
-
-        Proteção contra CSV injection:
-        - Caracteres perigosos: =, +, -, @, \t (tab), \n (newline)
-        - Se valor começa com esses caracteres, adiciona aspas
-
-        Args:
-            value: Valor a sanitizar
-
-        Returns:
-            Valor sanitizado como string
-        """
         if value is None:
             return ""
 
         value_str = str(value).strip()
 
-
         if len(value_str) > 1000:
             value_str = value_str[:1000]
             logger.warning(f"Valor truncado para 1000 caracteres")
 
-
         dangerous_starters = ['=', '+', '-', '@', '\t', '\n']
-
 
         if any(value_str.startswith(char) for char in dangerous_starters):
             value_str = "'" + value_str

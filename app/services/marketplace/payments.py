@@ -1,23 +1,3 @@
-"""
-app/services/marketplace/payments.py -- Mercado Pago Orders API.
-
-Dois pontos de seguranca criticos neste arquivo:
-
-1. IDEMPOTENCIA no checkout (evita cobranca duplicada)
-   Se o app do usuario perder a resposta de rede e reenviar o POST
-   /checkout (retry automatico, dedo no botao duas vezes, etc.), o backend
-   nao pode criar duas orders/pagamentos. Isso e resolvido em client.py com
-   uma chave de idempotencia local e outra por pedido no Mercado Pago.
-
-2. VALIDACAO DE ASSINATURA DO WEBHOOK (evita pagamento falso)
-   Qualquer um pode fazer um POST para o endpoint de webhook fingindo ser o
-   Mercado Pago dizendo "pagamento aprovado". Sem validar a assinatura
-   `x-signature`, um atacante poderia liberar pedidos sem pagar. Por isso
-   `verify_webhook_signature` e chamada ANTES de qualquer efeito colateral
-   (ver routes/marketplace.py) -- se a assinatura nao bate, a requisicao e
-   rejeitada com 401 e nada no pedido muda.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -172,17 +152,6 @@ def refund_mercadopago_order(order_id: str, payment_id: str) -> dict:
 def verify_webhook_signature(
     *, x_signature: str | None, x_request_id: str | None, data_id: str | None
 ) -> bool:
-    """
-    Valida o header `x-signature` do webhook do Mercado Pago.
-
-    Formato do header: "ts=<timestamp>,v1=<hmac_sha256_hex>"
-    Manifest assinado pelo Mercado Pago:
-        "id:{data_id};request-id:{x_request_id};ts:{ts};"
-
-    Retorna False (nunca lanca excecao) para que o chamador decida o que
-    responder -- ver routes/marketplace.py, que responde 401 sem revelar
-    detalhes do motivo da falha.
-    """
     if not settings.mp_webhook_secret or not x_signature or not data_id:
         return False
 
@@ -207,7 +176,6 @@ def verify_webhook_signature(
         hashlib.sha256,
     ).hexdigest()
 
-
     return hmac.compare_digest(computed_hash, received_hash)
 
 
@@ -221,7 +189,6 @@ def get_payment_status(payment_id: str) -> dict:
 
 
 def refund_payment(payment_id: str) -> dict:
-    """Cria um reembolso integral usando chave idempotente por pagamento."""
     if _sdk is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -1,18 +1,3 @@
-"""
-app/services/marketplace/shipping.py -- Calculo de frete.
-
-Por que Melhor Envio em vez do webservice classico dos Correios:
-    O webservice SOAP antigo dos Correios (ws.correios.com.br) esta
-    descontinuado/pago para uso comercial e e notoriamente instavel. O
-    Melhor Envio e a integracao padrao do mercado brasileiro hoje: agrega
-    Correios + transportadoras privadas em uma unica API REST, cotacao e
-    gratuita, e o retorno ja vem em JSON (sem parsing de XML).
-
-    ViaCEP entra apenas para validar/enriquecer o CEP (endereco legivel
-    para confirmar com o usuario) antes de gastar uma chamada no Melhor
-    Envio -- e gratuito, sem autenticacao, e praticamente nao falha.
-"""
-
 from __future__ import annotations
 
 import httpx
@@ -36,7 +21,6 @@ UNPROCESSABLE_STATUS = int(
 
 
 async def lookup_cep_address(cep: str) -> str | None:
-    """Retorna um resumo de endereco ('Rua X, Bairro Y - Cidade/UF') ou None."""
     async with httpx.AsyncClient(timeout=5.0) as http:
         try:
             response = await http.get(VIACEP_URL.format(cep=cep))
@@ -55,11 +39,6 @@ async def lookup_cep_address(cep: str) -> str | None:
 
 
 async def quote_shipping(destination_cep: str, cart_items: list[dict]) -> list[ShippingOption]:
-    """
-    cart_items: lista de dicts com weight_kg/height_cm/width_cm/length_cm/
-    price/quantity de cada produto no carrinho (client.py monta isso a
-    partir do banco -- nunca a partir de valores enviados pelo cliente).
-    """
     if not settings.melhor_envio_token:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -107,7 +86,6 @@ async def quote_shipping(destination_cep: str, cart_items: list[dict]) -> list[S
     quotes = response.json()
     options: list[ShippingOption] = []
     for quote in quotes:
-
 
         if quote.get("error"):
             continue

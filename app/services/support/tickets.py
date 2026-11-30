@@ -1,23 +1,3 @@
-"""
-app/services/support/tickets.py -- Envio de e-mail para pedidos de
-troca/devolucao, tratados como "abertura de ticket" por e-mail.
-
-Duas formas de envio, nessa ordem de preferencia:
-    1. Resend (https://resend.com) via API REST simples (httpx) -- se
-       `settings.resend_api_key` estiver configurada. E a opcao moderna
-       recomendada: API HTTP simples, boa entregabilidade, sem gerenciar
-       conexao SMTP.
-    2. SMTP puro (biblioteca padrao `smtplib`) como fallback -- funciona
-       com qualquer provedor (incluindo Outlook/Office365), sem depender de
-       um servico terceiro, mas com entregabilidade e configuracao mais
-       manuais.
-
-Se nenhuma das duas estiver configurada, a funcao lanca uma excecao clara
-em vez de falhar silenciosamente -- perder um pedido de troca/devolucao
-sem avisar ninguem seria pior do que travar a requisicao com um erro 503
-explicito.
-"""
-
 from __future__ import annotations
 
 import smtplib

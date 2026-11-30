@@ -1,42 +1,3 @@
-"""
-app/main.py -- Ponto de entrada da API.
-
-Adicoes de seguranca/performance neste arquivo:
-    - `lifespan` (de app.config): cria os clients Supabase assincronos uma
-      unica vez no startup, em vez de um client sincrono por import.
-    - CORS restrito a `settings.cors_allowed_origins` -- nunca "*".
-    - Middleware de headers de seguranca (HSTS, nosniff, no-frame, CSP).
-    - Rate limiter (slowapi) registrado globalmente -- os limites em si
-      sao declarados por rota com `@limiter.limit(...)` (ver routes/auth.py
-      e routes/marketplace.py).
-    - Handlers globais de erro (404/401/403/422/500) com negociacao de
-      conteudo HTML vs JSON -- ver docstring de app/utils/errors.py para
-      o motivo disso ser mais delicado do que parece: a API e consumida
-      pelo app Flet via JSON, entao nao dava para simplesmente devolver
-      HTML pra todo erro sem quebrar o cliente mobile.
-
-Adicoes de frontend (React "Preview"):
-    - `FRONTEND_DIST` aponta para o build (Vite) do app React em
-      `frontend/dist`, gerado com `FIGMA_PUBLIC_URL=/app pnpm build`.
-    - Mount de `/app/assets` -> `frontend/dist/assets`, condicional: so
-      monta se a pasta existir, para a API nao quebrar no startup antes
-      do primeiro build.
-    - Fallback de rota `/app` e `/app/{full_path:path}`: sempre devolve o
-      mesmo `index.html` do build, para o React cuidar do roteamento
-      interno sem 404 no FastAPI (ex.: refresh numa rota client-side).
-
-NOTA SOBRE O HEADER "Server" (fingerprinting):
-    FastAPI/Starlette nunca adicionam "X-Powered-By" (isso e coisa de
-    Express/PHP, nao existe nesse stack -- nada a remover). Ja o header
-    "Server: uvicorn" e adicionado pelo PROPRIO uvicorn, na camada de
-    protocolo HTTP, DEPOIS que a resposta do app ja foi montada -- ou
-    seja, NENHUM middleware Starlette/FastAPI consegue removê-lo de
-    forma confiavel (o uvicorn concatena seu header por cima do que a
-    app mandar; testado e documentado no proprio projeto uvicorn). A
-    forma correta de desativar isso e uma flag no comando de start, nao
-    codigo: adicione `--no-server-header` ao Start Command do Render.
-    Veja o comentario ao lado do middleware abaixo.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -75,8 +36,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, cast(Any, _rate_limit_exceeded_handler))
 
 
-
-
 app.add_exception_handler(StarletteHTTPException, cast(Any, http_exception_handler))
 app.add_exception_handler(RequestValidationError, cast(Any, validation_exception_handler))
 app.add_exception_handler(Exception, cast(Any, unhandled_exception_handler))
@@ -88,20 +47,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 _CSP = (
@@ -126,10 +71,6 @@ async def security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Content-Security-Policy"] = _CSP
 
-
-
-
-
     if "X-Powered-By" in response.headers:
         del response.headers["X-Powered-By"]
     if settings.environment == "production":
@@ -140,11 +81,9 @@ async def security_headers(request: Request, call_next):
 app.mount("/static", StaticFiles(directory="app/templates/static"), name="static")
 
 
-
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 if (FRONTEND_DIST / "assets").is_dir():
-
 
     app.mount(
         "/app/assets",
@@ -185,12 +124,6 @@ async def root(request: Request):
 @app.get("/app", include_in_schema=False)
 @app.get("/app/{full_path:path}", include_in_schema=False)
 async def serve_react_app(full_path: str = ""):
-    """
-    Serve o SPA React para /app e qualquer rota client-side sob ele
-    (ex.: /app/dashboard). Sempre devolve o mesmo index.html
-    independente de `full_path`, entao dar refresh numa rota interna
-    do React nao gera 404 do FastAPI.
-    """
     index_file = FRONTEND_DIST / "index.html"
     if not index_file.is_file():
         return HTMLResponse(

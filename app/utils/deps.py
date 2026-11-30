@@ -1,15 +1,3 @@
-"""
-app/utils/deps.py -- Dependencias de autenticação e autorização (FastAPI Depends).
-
-    Como o app e o banco de dados trata os clients com uma hierarquia de funções, dadas por:
-    role em profiles, há uma convenção de papel: cliente (padrão); vendedor (seller) e admin
-    1. Vendedor: pode gerenciar produtos e ver os pedidos PRÓPRIOS
-    2. Admin: além das funções do vendedor, pode alterar status de qualquer pedido e acessar tudo
-
-    Cada dependência, devolve "AuthenticatedUser" (ver security.py) ou lança 401/403.
-    (deixou de ser usado o get_current_user na primeira versão)
-"""
-
 from __future__ import annotations
 
 from fastapi import Depends, HTTPException, Request, status
@@ -49,10 +37,6 @@ async def get_current_user_optional(
 
 
 def require_role(minimum_role: int):
-    """
-    Agora, basta usar "Depends(require_role(2))" para exigir papel >= 2;
-    Não é mais feito com if role < 2: raise .....
-    """
 
     async def _dependency(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         if user.role < minimum_role:
@@ -63,7 +47,6 @@ def require_role(minimum_role: int):
         return user
 
     return _dependency
-
 
 
 require_seller = require_role(2)

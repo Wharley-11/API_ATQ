@@ -1,15 +1,3 @@
-"""
-app/routes/marketplace.py -- Rotas do marketplace.
-
-Mapa de autorização:
-    1. Público -> GET /products, GET /product/{id}
-    2. Cliente logado -> tudo em /cart, /checkout, /orders, /order/{id}
-    Vendedor (role >= 2) -> /seller/* e PATCH em /order/{id}/status
-    webhook do MP -> POST /checkout/webhook
-
-Todos os IDs de recurso na URL são UUID
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -55,7 +43,6 @@ from app.utils.security import AuthenticatedUser, limiter
 router = APIRouter(tags=["marketplace"])
 
 
-
 @router.get("/products", response_model=ProductFeedPage)
 @limiter.limit("60/minute")
 async def list_products(
@@ -86,7 +73,6 @@ async def get_product(
         cache=cache,
         cache_ttl=settings.public_catalog_cache_ttl_seconds,
     )
-
 
 
 @router.get("/cart", response_model=CartOut)
@@ -163,7 +149,6 @@ async def check_coupon(
     return await marketplace.check_coupon(db, cod.strip().upper(), cart.subtotal)
 
 
-
 @router.post(
     "/checkout",
     response_model=CheckoutResponse,
@@ -210,7 +195,6 @@ async def payment_webhook(
     x_request_id: str | None = Header(default=None),
 ):
 
-
     data_id = request.query_params.get("data.id") or request.query_params.get("id")
 
     if not data_id:
@@ -230,7 +214,6 @@ async def payment_webhook(
     await marketplace.sync_mercadopago_order(admin_db, data_id, cache)
 
     return {"received": True}
-
 
 
 @router.get("/orders", response_model=list[OrderOut])
@@ -294,7 +277,6 @@ async def request_return(
     db: AsyncClient = Depends(get_db),
 ):
     return await marketplace.create_return_request(db, user, id, body)
-
 
 
 @router.get("/seller/products", response_model=list[ProductOut])

@@ -1,19 +1,3 @@
-"""
-app/utils/errors.py -- Tratamento global de erros (404/401/403/422/500).
-
-    Como a API cumpre tanto com algumas páginas do navegar e requisições JSON
-    (pelo futuro app flet), se todo erro virasse html, toda chamda de api
-    iria falhar, então a solução encontrada foi:
-
-    rotas de superfície recebem html;
-    rotas diferentes,  só é devolvido html caso o cliente explicitamente tenta
-    pedir via header, ou seja, digitando o endpoint no navegador
-    Logo, um client http programático (como o flet ou httpx) continua recebendo
-    o necessário {"detail": .......}
-
-    Dessa forma não quebra com as requisições do app
-"""
-
 from __future__ import annotations
 
 import logging
@@ -106,7 +90,6 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
 
-
     errors = [
         {
             "type": error.get("type"),
@@ -123,12 +106,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    """
-    Qualquer exceção não tratada (talvez ocorrida por um bug, falha de rede, etc)
-    cai aqui, logo o cliente nunca vê "str(exc)", ou nome de tabela, query,
-    path de arquivo, ou qualquer coisa que torne possivel dele mapear a infraestrutura da api
-    Só é visível no log do servidor render. Metodo de segurança
-    """
     logger.exception("Erro não tratado em %s %s", request.method, request.url.path)
     if _wants_html(request):
         return _render_html_error(request, status.HTTP_500_INTERNAL_SERVER_ERROR)
