@@ -146,7 +146,7 @@ inesperadas `500`. Os detalhes do contrato validado estão no Swagger.
 | `GET /api/health` | Público | Retorna estado, identificador do serviço, versão e flag `debug`. |
 | `GET /` | Público | Página HTML de apresentação. |
 | `GET /app`, `GET /app/{path}` | Público | Serve o SPA compilado; retorna `503` se `frontend/dist/index.html` não existir. |
-| `GET /robots.txt` | Público | Instruções de rastreamento, com prefixos privados excluídos. |
+| `GET /robots.txt` | Público | Instruções de rastreamento; exclui endpoints, documentação e áreas do aplicativo. |
 | `GET /sitemap.xml` | Público | Sitemap de páginas públicas; não lista endpoints de API nem `/app`. |
 
 Os handlers globais preservam respostas JSON para clientes HTTP e renderizam

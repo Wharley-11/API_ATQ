@@ -89,5 +89,7 @@ Rotas de processamento retornam `ProcessResult`; problemas de validação são
 - `GET /api/health`: estado e versão.
 - `GET /`: página inicial HTML.
 - `GET /app` e `/app/{path}`: fallback do SPA compilado; `503` quando não há build.
-- `GET /robots.txt` e `/sitemap.xml`: recursos de SEO não incluídos no OpenAPI.
+- `GET /robots.txt` e `/sitemap.xml`: recursos SEO; o sitemap lista a página
+  inicial e o robots.txt exclui endpoints, documentação e áreas do aplicativo
+  do rastreamento.
 

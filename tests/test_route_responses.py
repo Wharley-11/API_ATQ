@@ -1,4 +1,5 @@
 import unittest
+from xml.etree import ElementTree
 from unittest.mock import patch
 from uuid import UUID
 
@@ -60,13 +61,43 @@ class TestRouteResponses(unittest.TestCase):
         self.assert_response(response, 200, "GET", "/robots.txt")
         self.assertIn("text/plain", response.headers["content-type"])
         self.assertIn("Disallow: /auth", response.text)
-        self.assertIn("Sitemap:", response.text)
+        for path in (
+            "/api/",
+            "/api-sheets",
+            "/docs",
+            "/redoc",
+            "/product",
+            "/products",
+            "/order",
+            "/orders",
+            "/app",
+        ):
+            with self.subTest(disallowed_path=path):
+                self.assertIn(f"Disallow: {path}", response.text)
+        self.assertIn("Sitemap: https://api-atq.onrender.com/sitemap.xml", response.text)
 
         response = self.client.get("/sitemap.xml")
         self.assert_response(response, 200, "GET", "/sitemap.xml")
         self.assertIn("application/xml", response.headers["content-type"])
         self.assertIn("<urlset", response.text)
-        self.assertIn("<loc>", response.text)
+        self.assertIn("<loc>https://api-atq.onrender.com/</loc>", response.text)
+        sitemap = ElementTree.fromstring(response.content)
+        namespace = {"sitemap": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        self.assertEqual(
+            sitemap.findtext("sitemap:url/sitemap:loc", namespaces=namespace),
+            "https://api-atq.onrender.com/",
+        )
+
+    def test_homepage_has_indexable_metadata(self):
+        response = self.client.get("/")
+        self.assert_response(response, 200, "GET", "/")
+        self.assertIn('<meta name="robots" content="index, follow">', response.text)
+        self.assertIn(
+            '<link rel="canonical" href="https://api-atq.onrender.com/">',
+            response.text,
+        )
+        self.assertIn('<meta property="og:type" content="website">', response.text)
+        self.assertIn('<meta name="description"', response.text)
 
     def test_auth_routes_validate_requests_and_protect_session_endpoints(self):
         invalid_requests = (

@@ -117,7 +117,12 @@ async def root(request: Request):
     return templates.TemplateResponse(
         name="index.html",
         request=request,
-        context={"title": "ATQ API", "version": "1.0.2-alpha", "debug": settings.debug},
+        context={
+            "title": "ATQ API",
+            "version": "1.0.2-alpha",
+            "debug": settings.debug,
+            "public_base_url": settings.public_base_url.rstrip("/"),
+        },
     )
 
 
