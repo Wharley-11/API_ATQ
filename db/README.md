@@ -15,6 +15,7 @@ reaplique migrations cegamente nem as rode em produção sem aprovação.
 | `mercadopago_orders_checkout.sql` | Armazena ID da Order do provedor e tentativas idempotentes com acesso restrito. |
 | `checkout_stock_reservation_join_fix.sql` | Corrige reconciliação de itens e reservas, persiste identidade de pagamento, protege replay e restringe grants necessários. |
 | `checkout_provider_attempt_claim.sql` | Serializa claim de envio ao provedor e exige reserva completa e válida. |
+| `001_posts.sql` | Cria posts, comentários, likes, RLS, views públicas e bucket privado de capas. |
 
 Para a configuração de checkout com reserva, a ordem registrada pelo backend é:
 
@@ -23,6 +24,13 @@ Para a configuração de checkout com reserva, a ordem registrada pelo backend �
 3. `mercadopago_orders_checkout.sql`
 4. `checkout_stock_reservation_join_fix.sql`
 5. `checkout_provider_attempt_claim.sql`
+
+`001_posts.sql` é uma migration independente para os recursos sociais. Ela
+pressupõe `public.profiles`, `auth.uid()` e os schemas gerenciados `storage` e
+`auth` do Supabase. O bucket `post-covers` é privado, aceita apenas os seis
+MIME types permitidos e impõe limite global de 100 MiB; limites menores por
+categoria são aplicados pela API. Leia e teste em um projeto de desenvolvimento
+antes de aplicar. O SQL não deve ser executado pelo backend.
 
 Essa sequência pressupõe as tabelas base do marketplace e pedidos. Confirme
 pré-requisitos e migrations já aplicadas no seu projeto; não execute arquivos

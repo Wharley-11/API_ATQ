@@ -41,6 +41,7 @@ class Settings(BaseSettings):
         return self
 
     public_base_url: str = "https://api-atq.onrender.com"
+    auth_action_redirect_url: str | None = None
 
     mp_access_token: str = ""
     mp_webhook_secret: str = ""
@@ -68,6 +69,14 @@ class Settings(BaseSettings):
     CACHE_TTL: int = 3600
     redis_url: str = ""
     public_catalog_cache_ttl_seconds: int = Field(default=30, ge=1, le=300)
+
+    post_title_max_length: int = Field(default=150, ge=1, le=1000)
+    post_subtitle_max_length: int = Field(default=250, ge=1, le=2000)
+    post_content_max_length: int = Field(default=50000, ge=1, le=200000)
+    post_image_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
+    post_gif_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
+    post_video_max_bytes: int = Field(default=100 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
+    post_cover_signed_url_seconds: int = Field(default=900, ge=60, le=3600)
 
     model_config = SettingsConfigDict(env_file=env, env_file_encoding="utf-8")
 

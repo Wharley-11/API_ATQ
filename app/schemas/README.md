@@ -12,6 +12,7 @@ o OpenAPI. As rotas que os consomem estão em
 | `auth.py` | `UserRegisterSchema`, `UserLoginSchema`, `RefreshTokenSchema`, `TokenResponse` | `EmailStr`, senha encapsulada em `SecretStr`, senha forte no cadastro, username 4–32. |
 | `profile.py` | `ProfileOut`, `ProfileUpdateRequest` | Perfil autenticado; atualização PATCH parcial de nome, username, curso e avatar. |
 | `marketplace.py` | Produtos, carrinho, frete, cupom, checkout, pagamentos, pedidos e devoluções | UUID para IDs, `Decimal` para valores, quantidade 1–99 e pagamento discriminado por `method`. |
+| `posts.py` | Posts, uploads, feed, comentários e likes | `extra="forbid"`, MIME allowlist, UUIDs, status restrito e paginação de no máximo 50 itens. |
 | `sheets.py` | `Transaction`, `ProcessResult`, `SyncRequest`, `APIResponse` | Estrutura da transação extraída e resposta de processamento. |
 
 ## Marketplace
@@ -34,6 +35,14 @@ o OpenAPI. As rotas que os consomem estão em
 O OpenAPI publica exemplos e descrições dos campos. Para exemplos de payload
 reais e o comportamento de idempotência, consulte
 [Checkout no README principal](../../README.md#checkout).
+
+## Posts
+
+Os schemas de post usam limites configuráveis em settings para título,
+subtítulo e conteúdo. Campos de autoria/status interno não são aceitos como
+mass assignment nos requests; a identidade do autor vem do JWT validado.
+Comentários têm limite de 2.000 caracteres e aceitam `parent_id` para apenas
+um nível de resposta.
 
 ## Compatibilidade e evolução
 

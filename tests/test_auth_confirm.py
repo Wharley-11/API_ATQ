@@ -26,6 +26,13 @@ class TestAuthConfirm(unittest.TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn("invalido", resp.text.lower())
 
+    def test_password_recovery_hash_is_not_accepted_in_query_string(self):
+        resp = self.client.get("/auth/confirm?token_hash=private-hash&type=recovery")
+
+        self.assertEqual(resp.status_code, 400)
+        self.assertNotIn("private-hash", resp.text)
+        self.mock_db.auth.verify_otp.assert_not_called()
+
     def test_verify_otp_error(self):
         self.mock_db.auth.verify_otp.side_effect = Exception("Token expired")
         resp = self.client.get("/auth/confirm?token_hash=abc&type=email")

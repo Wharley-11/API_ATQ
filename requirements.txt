@@ -68,3 +68,4 @@ yarl==1.24.2
 slowapi
 mercadopago
 redis>=5.2,<7
+nh3>=0.2.21,<0.4

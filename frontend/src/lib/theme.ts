@@ -1,0 +1,8 @@
+export const BG = "#030811"
+export const CARD = "#0a1220"
+export const PILL = "#132136"
+export const BORDER = "#1c2d4a"
+export const ACCENT = "rgb(63,59,202)"
+export const GLOW = "rgba(44,0,121,0.45)"
+export const SAFE_T = "env(safe-area-inset-top, 0px)"
+export const SAFE_B = "env(safe-area-inset-bottom, 0px)"

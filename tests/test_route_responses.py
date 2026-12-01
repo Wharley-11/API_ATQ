@@ -1,3 +1,4 @@
+import re
 import unittest
 from xml.etree import ElementTree
 from unittest.mock import patch
@@ -55,6 +56,20 @@ class TestRouteResponses(unittest.TestCase):
             '<div id="root"></div>' if expected_status == 200 else "Preview indisponivel",
             response.text,
         )
+
+    def test_preview_assets_are_served_under_app_prefix(self):
+        if not (FRONTEND_DIST / "assets").is_dir():
+            self.skipTest("frontend build is not present")
+
+        response = self.client.get("/app")
+        self.assert_response(response, 200, "GET", "/app")
+        asset_urls = re.findall(r'(?:src|href)="(/app/assets/[^"]+)"', response.text)
+        self.assertTrue(asset_urls, "the preview HTML should reference built assets")
+
+        for asset_url in asset_urls:
+            with self.subTest(asset_url=asset_url):
+                asset_response = self.client.get(asset_url)
+                self.assert_response(asset_response, 200, "GET", asset_url)
 
     def test_seo_routes_return_public_crawler_files(self):
         response = self.client.get("/robots.txt")

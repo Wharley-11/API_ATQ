@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -17,7 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import lifespan, settings, templates
-from app.routes import auth, marketplace, profile, seo, sheets
+from app.routes import auth, marketplace, posts, profile, seo, sheets
 from app.utils.errors import (
     http_exception_handler,
     unhandled_exception_handler,
@@ -49,13 +50,21 @@ app.add_middleware(
 )
 
 
+_supabase_url = urlsplit(settings.database_url)
+_supabase_origin = (
+    f"{_supabase_url.scheme}://{_supabase_url.netloc}"
+    if _supabase_url.scheme in {"http", "https"} and _supabase_url.netloc
+    else ""
+)
 _CSP = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
     "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data: https://images.unsplash.com https://i.ibb.co https://raw.githubusercontent.com; "
-    "connect-src 'self'; "
+    "img-src 'self' data: https://images.unsplash.com https://i.ibb.co "
+    f"https://raw.githubusercontent.com {_supabase_origin}; "
+    f"media-src 'self' {_supabase_origin}; "
+    f"connect-src 'self' {_supabase_origin}; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "form-action 'self'; "
@@ -101,6 +110,7 @@ app.include_router(auth.router)
 app.include_router(sheets.router)
 app.include_router(profile.router)
 app.include_router(marketplace.router)
+app.include_router(posts.router)
 
 @app.get("/api/health")
 async def health_check():

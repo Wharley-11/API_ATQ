@@ -255,7 +255,7 @@ OrderStatus = Literal[
 
 
 class OrderItemOut(BaseModel):
-    product_id: UUID
+    product_id: UUID | None
     product_name: str
     unit_price: Money
     quantity: int
@@ -266,7 +266,7 @@ class OrderOut(BaseModel):
     status: OrderStatus
     total: Money
     shipping_price: Money
-    destination_cep: str
+    destination_cep: str | None
     tracking_code: str | None = None
     created_at: str
     items: list[OrderItemOut]

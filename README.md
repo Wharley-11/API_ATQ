@@ -5,10 +5,10 @@ Supabase. O backend reúne autenticação e perfis, marketplace e checkout,
 processamento de extratos PDF para Google Sheets, páginas públicas e um worker
 separado para reembolsos de pagamentos tardios.
 
-> **Estado do frontend:** `/app` serve uma prévia React compilada quando
-> `frontend/dist` existe. Essa prévia ainda não é o cliente real do checkout;
-> os fluxos de compra descritos aqui são implementados pelo backend e podem ser
-> exercitados pelo Swagger.
+> **Frontends:** `/app` continua servindo a prévia demonstrativa Alcateia. Uma
+> prévia administrativa separada e opcional está em `frontend/src/admin-preview`;
+> ela usa um BFF Node.js próprio, chama apenas rotas existentes da API e fica
+> desativada por padrão. Consulte [Prévia administrativa](#prévia-administrativa).
 
 ## Índice
 
@@ -18,6 +18,7 @@ separado para reembolsos de pagamentos tardios.
 - [Configuração](#configuração)
 - [API HTTP](#api-http)
 - [Autenticação e autorização](#autenticação-e-autorização)
+- [Prévia administrativa](#prévia-administrativa)
 - [Marketplace e checkout](#marketplace-e-checkout)
 - [Processamento de PDFs e Google Sheets](#processamento-de-pdfs-e-google-sheets)
 - [Banco de dados e migrations](#banco-de-dados-e-migrations)
@@ -29,8 +30,9 @@ separado para reembolsos de pagamentos tardios.
 - **FastAPI** publica os endpoints e o contrato OpenAPI em `/docs` e
   `/openapi.json`.
 - **Supabase Auth/PostgREST** gerencia contas e persiste perfis, catálogo,
-  carrinhos, pedidos e histórico. A API usa clientes assíncronos inicializados
-  no ciclo de vida da aplicação.
+  carrinhos, pedidos, posts, comentários, likes e histórico. A API usa clientes
+  assíncronos inicializados no ciclo de vida da aplicação e clientes
+  request-scoped para operações sociais autenticadas.
 - **Mercado Pago Orders API** cria e consulta pagamentos por cartão tokenizado
   ou Pix. Webhooks assinados atualizam o pedido; o total é sempre recalculado
   no servidor.
@@ -54,7 +56,7 @@ app/
   templates/              HTML, CSS e JavaScript servidos pelo backend
   utils/                  autenticação, dependências, erros e cache
 db/                       scripts SQL de migrations do Supabase
-frontend/                 aplicação React de prévia, fora do escopo desta API
+frontend/                 aplicação React demonstrativa servida em /app
 tests/                    testes automatizados do backend e das migrations
 ```
 
@@ -116,8 +118,16 @@ credenciais de pagamento ou o arquivo de credenciais Google.
 | `DEBUG` | Não | Flag de diagnóstico exposta no health check. |
 | `CORS_ALLOWED_ORIGINS` | Não | Lista JSON de origens adicionais, por exemplo `["https://app.example.com"]`. A API também inclui origens configuradas no código. |
 | `PUBLIC_BASE_URL` | Não | URL pública usada em `robots.txt` e `sitemap.xml`. |
+| `AUTH_ACTION_REDIRECT_URL` | Para ações de conta | Destino fixo dos e-mails de recuperação de senha e confirmação de e-mail; deve constar na allowlist Redirect URLs do Supabase. |
 | `REDIS_URL` | Não | Redis para cache e limites de requisição compartilhados entre processos. |
 | `PUBLIC_CATALOG_CACHE_TTL_SECONDS` | Não | TTL do catálogo público, de 1 a 300 segundos; padrão 30. |
+| `POST_TITLE_MAX_LENGTH` | Não | Limite de título (padrão 150, máximo 1000). |
+| `POST_SUBTITLE_MAX_LENGTH` | Não | Limite de subtítulo (padrão 250, máximo 2000). |
+| `POST_CONTENT_MAX_LENGTH` | Não | Limite de conteúdo antes/depois da sanitização (padrão 50000, máximo 200000). |
+| `POST_IMAGE_MAX_BYTES` | Não | Limite de imagem (padrão 10 MiB, máximo 100 MiB). |
+| `POST_GIF_MAX_BYTES` | Não | Limite de GIF (padrão 20 MiB, máximo 100 MiB). |
+| `POST_VIDEO_MAX_BYTES` | Não | Limite de vídeo (padrão 100 MiB, máximo 100 MiB). |
+| `POST_COVER_SIGNED_URL_SECONDS` | Não | Validade de URLs assinadas de leitura (padrão 900 s, intervalo 60–3600). |
 | `MP_ACCESS_TOKEN` | Para pagamentos | Access token do Mercado Pago mantido no servidor. |
 | `MP_WEBHOOK_SECRET` | Para validar webhooks | Segredo usado para validar `x-signature`. |
 | `MELHOR_ENVIO_TOKEN` | Para frete | Token da API Melhor Envio. |
@@ -161,7 +171,12 @@ são registradas no servidor, sem expor detalhes internos na resposta.
 | `POST /auth/register` | Público; 5/min por IP | JSON: `email`, `password`, `name`, `username`, `curso`, `birthday` (`YYYY-MM-DD`). Cria conta e perfil; retorna tokens se houver sessão (`201`) ou informa confirmação de e-mail (`202`). |
 | `POST /auth/login` | Público; 10/min | JSON: `email`, `password`. Retorna `access_token`, `refresh_token`, `token_type`, `expires_in`, `user_id`, `display_name`. Credenciais inválidas têm resposta genérica. |
 | `POST /auth/refresh` | Público; 30/min | JSON: `refresh_token`. Emite um novo conjunto de tokens. |
-| `GET /auth/confirm` | Público; 20/min | Query `token_hash`, `type` e `next`. Verifica OTP do Supabase e redireciona com segurança; clientes que aceitam JSON podem receber sessão no corpo. |
+| `POST /auth/password/recovery` | Público; 5/min | JSON: `email`. Envia instruções de recuperação; resposta `202` genérica para impedir enumeração de contas. |
+| `POST /auth/password/reset` | Público; 5/min | JSON: `token_hash`, `new_password`. Verifica OTP `recovery`, atualiza senha e revoga sessões; não retorna tokens. |
+| `POST /auth/password/change` | Bearer; 5/min | JSON: `current_password`, `new_password`. Verifica a senha atual e altera a senha da conta autenticada. |
+| `POST /auth/email/change` | Bearer; 5/min | JSON: `current_password`, `new_email`. Inicia a confirmação de mudança de e-mail no Supabase, sem sincronização em tabelas próprias. |
+| `POST /auth/account/delete` | Bearer; 5/min | JSON: `current_password`, `confirmation: "EXCLUIR_CONTA"`. Revoga sessões e remove a conta autenticada; exige aplicar `db/account_deletion.sql` primeiro. |
+| `GET /auth/confirm` | Público; 20/min | Query `token_hash`, `type` e `next`. Verifica OTP de confirmação; recovery é exclusivo do POST de reset com token no corpo. |
 | `POST /auth/logout` | Bearer | Revoga a sessão e atualiza `tokens_valid_after` para invalidar imediatamente tokens emitidos anteriormente. Retorna `204`. |
 | `GET /auth/confirmed` | Página interna | Não aparece no OpenAPI; exige token temporário assinado recebido no fluxo de confirmação. |
 
@@ -169,6 +184,14 @@ Senha de cadastro: mínimo de 8 caracteres, com pelo menos uma letra e um
 número. O `username` aceita letras, números, `_` e `.`, com 4–32 caracteres.
 E-mail e nome são validados antes da criação. A página `/auth/confirmed` usa um
 token HMAC com validade de cinco minutos.
+Configure `AUTH_ACTION_REDIRECT_URL` com um destino permitido no Supabase. As
+rotas de recuperação não diferenciam e-mails cadastrados de não cadastrados.
+O cliente que recebe o link deve enviar `token_hash` no corpo do endpoint de
+reset; não se envia esse token em query string para a API.
+Para excluir contas sem apagar histórico comercial, aplique
+[`db/account_deletion.sql`](db/account_deletion.sql) no Supabase. O trigger
+anonymiza dados de entrega/justificativa e desassocia pedidos; conteúdo não
+comercial associado ao perfil é removido pelas FKs existentes.
 
 ### Perfil — `/profile`
 
@@ -178,6 +201,35 @@ Ambas as rotas exigem `Authorization: Bearer <access_token>`.
 |---|---|
 | `GET /profile/me` | Retorna `id`, `name`, `username`, `curso`, `avatar_url` e `role` do usuário atual. |
 | `PATCH /profile/me` | Atualiza parcialmente `name`, `username`, `curso` e/ou `avatar_url`. Corpo vazio não é necessário; campos ausentes não são alterados. Username duplicado retorna `409`. |
+
+### Posts — `/posts`
+
+| Método e caminho | Acesso | Contrato / comportamento |
+|---|---|---|
+| `POST /posts/media/upload-url` | Bearer; 10/h | JSON `{mime_type}`; retorna `post_id`, `upload_id`, path, URL/token temporários e `max_bytes`. |
+| `POST /posts/{id}/cover/upload-url` | Autor; 10/h | Emite URL de upload para a nova capa do post próprio. |
+| `POST /posts` | Bearer; 5/h | Cria com IDs do upload, título, subtítulo, conteúdo HTML limitado e status. `author_id` vem do JWT. |
+| `GET /posts` | Público; 60/min | Feed publicado com cursor, `author_id` opcional e busca `q`; retorna resumo e contagem de comentários/likes. |
+| `GET /posts/me` | Bearer; 60/min | Lista posts próprios, inclusive rascunhos. |
+| `GET /posts/{id-ou-slug}` | Público/autor; 120/min | Detalhe publicado ou rascunho próprio autenticado. |
+| `PATCH /posts/{id}` / `DELETE /posts/{id}` | Autor | Atualiza/publica/despublica ou faz soft delete. Trocas/exclusões de capa usam fila de limpeza do Storage. |
+| `GET/POST /posts/{id-ou-slug}/comments` | Público/cliente | Lista com cursor ou cria comentário em post publicado; criação 10/min. Respostas têm apenas um nível. |
+| `PATCH/DELETE /posts/comments/{id}` | Autor | Edita comentário próprio; comentário pode ser removido pelo autor ou pelo autor do post. |
+| `POST/DELETE /posts/{id-ou-slug}/like` | Bearer; 60/min | Like/unlike idempotente com constraint única por usuário/post. |
+
+O conteúdo usa HTML limitado sanitizado no servidor com `nh3`; links são
+somente HTTP/HTTPS e recebem `rel="noopener noreferrer nofollow"`. Uploads
+usam URLs assinadas com nome gerado pelo servidor. A API verifica o limite por
+tipo e magic bytes via leitura parcial do arquivo antes de associá-lo ao post.
+O fluxo do cliente é: solicitar `POST /posts/media/upload-url`, enviar o arquivo
+ao Supabase Storage usando `path` e `token` retornados, e então criar o post com
+`post_id`, `upload_id` e `mime_type`. O link de upload é temporário; não o
+registre em logs nem o compartilhe. As capas são privadas e os links de leitura
+assinados expiram.
+Para ativar, aplique
+[`db/001_posts.sql`](db/001_posts.sql), que cria tabelas, índices, RLS, views e
+bucket/policies. A exclusão de conta apaga objetos sob o prefixo do usuário;
+as FKs removem posts, comentários e likes.
 
 ### Marketplace
 
@@ -316,6 +368,43 @@ administrativo usa `service_role`, ignora RLS e é restrito a ações internas d
 servidor; não o utilize para devolver dados sem validar propriedade e
 autorização.
 
+### Prévia administrativa
+
+O BFF independente em `frontend/server/` protege `/admin-preview`, os assets e
+as chamadas `/admin-preview-api/*`. Ele autentica pelo endpoint existente
+`/auth/login`, valida novamente o perfil por `/profile/me` em cada requisição e
+permite apenas contas com role `3` ou `"admin"`. Tokens ficam numa sessão
+criptografada em cookie `HttpOnly`; não são entregues ao JavaScript. O preview
+não acessa o banco diretamente e a API FastAPI não precisa ser alterada.
+
+Para executar como serviço Node separado:
+
+```powershell
+Set-Location frontend
+pnpm install --frozen-lockfile
+pnpm build:admin-preview
+pnpm start:admin-preview
+```
+
+Configure estas variáveis no serviço:
+
+| Variável | Obrigatória | Finalidade |
+|---|---:|---|
+| `ADMIN_PREVIEW_ENABLED` | Sim para ativar | `true` ativa as rotas; padrão `false` retorna `404`. |
+| `ADMIN_PREVIEW_SESSION_SECRET` | Sim para ativar | Segredo aleatório de pelo menos 32 bytes para criptografar cookies de sessão e upload. |
+| `API_BASE_URL` | Não | Origem HTTPS da FastAPI; padrão `https://api-atq.onrender.com`. |
+| `SUPABASE_STORAGE_ORIGIN` | Sim para ativar | Origem HTTPS do projeto Supabase, por exemplo `https://<project-ref>.supabase.co`, para proxy privado de capas. |
+| `ADMIN_PREVIEW_COOKIE_SECURE` | Não | `true` por padrão; mantenha assim em produção. `false` serve apenas para desenvolvimento HTTP local. |
+| `MP_PUBLIC_KEY` | Para checkout com cartão | Chave pública do Mercado Pago; não é uma chave secreta. |
+
+O BFF deve ser publicado em um serviço Node independente; nesse caso, abra
+`/admin-preview` na origem desse serviço. Para servi-lo sob outro domínio ou
+sob a origem da API, configure um reverse proxy externo para encaminhar as
+rotas do preview ao BFF. Não configure CORS para expor tokens ao browser.
+Teste a autorização com contas sem sessão (`401`), com role diferente de 3
+(`403`) e com role `3`/`admin` (acesso permitido). Execute
+`pnpm test:admin-preview` para os testes automatizados de gate e proxy.
+
 ## Processamento de PDFs e Google Sheets
 
 O parser reconhece dois formatos Infinite Pay: extrato bancário e relatório de
@@ -350,6 +439,11 @@ Para habilitar o fluxo de checkout com reserva de estoque, aplique na ordem:
 Confirme as dependências da instalação e o histórico de migrations do Supabase
 antes de aplicar essa sequência. A migration não substitui a revisão de RLS.
 Detalhes por arquivo em [db/README.md](db/README.md).
+
+Para posts, aplique também `db/001_posts.sql` depois de conferir o schema de
+`profiles` e testar policies em ambiente não produtivo. O script configura o
+bucket privado `post-covers`, MIME types e limite máximo global de 100 MiB;
+limites menores por tipo são controlados pelas variáveis da API.
 
 ### Worker de reembolso
 

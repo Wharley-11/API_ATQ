@@ -8,6 +8,8 @@ HTTP padronizados.
 | Diretório | Responsabilidade | API relacionada |
 |---|---|---|
 | `marketplace/` | Catálogo, carrinho, checkout, pagamentos, frete e reembolsos. | `/products`, `/cart`, `/checkout`, `/orders`, `/seller/*`. |
+| `account.py` | Operações de conta com clientes Supabase isolados por operação. | `/auth/password/*`, `/auth/email/*`, `/auth/account/*`. |
+| `posts.py` | Upload assinado e inspeção de capas, CRUD, sanitização, feed, comentários e likes. | `/posts/*`. |
 | `sheets/` | Extração de PDFs e sincronização com Google Sheets. | `/api-sheets/*`. |
 | `presets/` | Mapeamentos predefinidos de planilha. | `POST /api-sheets/process-preset`. |
 | `support/` | E-mail de ticket de troca/devolução. | `POST /orders/{id}/return`. |
@@ -21,6 +23,9 @@ HTTP padronizados.
   cliente sem verificação no banco.
 - Clientes `service_role` só são usados depois de validar identidade,
   propriedade e escopo da operação.
+- Operações de post usam cliente Supabase request-scoped com o JWT validado do
+  usuário; `service_role` fica limitado a gerar URLs assinadas de leitura e a
+  limpar capas antigas/da conta excluída.
 - Mudanças de produto/estoque invalidam o cache público por tag.
 - Atualizações de banco que exijam consistência concorrente devem usar RPC
   atômica no Supabase, documentada em migration.

@@ -9,8 +9,8 @@ visuais, comportamentos já preparados e a integração planejada com a API Fast
 Aplicação-alvo: aplicativo mobile-first em React com linguagem visual dark,
 estilo premium e navegação por dock fixo.
 
-Aplicação atual em preview: `frontend/src/App.tsx`, servida pelo Vite em
-`/app` quando o build existe em `frontend/dist`.
+Aplicação atual em preview: frontend React modular em `frontend/src/`, servida
+pelo Vite em `/app` quando o build existe em `frontend/dist`.
 
 ---
 
@@ -29,10 +29,11 @@ Aplicação atual em preview: `frontend/src/App.tsx`, servida pelo Vite em
 - Suporte a área segura de dispositivos móveis: `safe-area-inset-*`.
 - Build Vite integrado ao FastAPI em `/app`.
 - Rewrites do SPA: `/app` e `/app/{full_path}` devolvem o `index.html`.
+- Identidade visual Alcateia com marca e imagens locais versionadas.
 
 ### O que ainda é protótipo
 
-- Login, cadastro e Google não chamam a API; o botão entra diretamente.
+- Login, cadastro e Google não chamam a API; o acesso é apenas demonstrativo.
 - Produtos, notícias, calendário, informativos e perfil usam dados estáticos.
 - Favoritos e carrinho ficam apenas em memória e desaparecem ao recarregar.
 - Não há persistência de sessão, refresh token ou logout real.
@@ -48,8 +49,8 @@ Aplicação atual em preview: `frontend/src/App.tsx`, servida pelo Vite em
 - Componentes e estado visual: `frontend/src/App.tsx`
 - Estilos globais e tokens extras: `frontend/src/index.css`
 - Mount React: `frontend/src/main.tsx`
-- Configuração Vite/Figma: `frontend/vite.config.ts`
-- Metadados do preview: `frontend/.figma/make/site.json`
+- Configuração Vite: `frontend/vite.config.ts`
+- Metadados do preview: `frontend/index.html`
 - Contrato backend: diretório `app/routes/` e `app/schemas/`
 
 ---
@@ -61,9 +62,8 @@ Aplicação atual em preview: `frontend/src/App.tsx`, servida pelo Vite em
 - TypeScript 5.7 em modo estrito
 - Vite 8
 - Tailwind CSS 4 com `@tailwindcss/vite`
-- Lucide React
 - pnpm 10.34.3
-- Node.js 22
+- Node.js 22.12 ou superior
 - Fonte principal: Outfit, do Google Fonts
 
 Scripts:
@@ -77,68 +77,53 @@ pnpm format
 ```
 
 O preview usa por padrão a porta `8443` e responde em `0.0.0.0`. O servidor
-não precisa ser iniciado manualmente dentro do ambiente Figma Make.
+pode ser iniciado localmente com `pnpm dev`.
 
 Build destinado ao backend:
 
 ```powershell
-$env:FIGMA_PUBLIC_URL="/app"
 pnpm build
 ```
 
-O resultado deve ficar em `frontend/dist`. O FastAPI monta
-`/app/assets` para esse diretório e serve o SPA em `/app`.
+O caminho público do build é `/app/`. O resultado deve ficar em
+`frontend/dist`; o FastAPI monta `/app/assets` para esse diretório e serve o
+SPA em `/app`.
 
 ---
 
 ## 4. Arquitetura frontend atual
 
-O aplicativo usa componentes locais e estado React no próprio `App.tsx`.
-Não há arquivo de API, store ou roteador.
+`App.tsx` compõe a experiência; `useAppController` mantém o estado de sessão
+demonstrativa e navegação. As telas ficam em `screens/`, componentes
+reutilizáveis em `components/`, e cada área funcional organiza hooks, conteúdo
+estático e tipos em `features/`.
 
-Principais estados em `App`:
+Principais áreas:
 
-- `authed`: troca entre autenticação e aplicativo.
-- `nav`: `store | home | settings`.
-- `storePage`: `browse | favorites | cart`.
-- `liked`: conjunto de IDs curtidos.
-- `cart`: produtos e quantidades.
-- `flyAnim`: animação do produto para o ícone da loja.
+- `features/auth/`: abas de login/cadastro e campos.
+- `features/news/`: feed, calendário, informativos e seus dados demonstrativos.
+- `features/store/`: catálogo, filtros, favoritos e carrinho em memória.
+- `features/settings/`: telas e dados de demonstração de conta e suporte.
+- `features/legal/`: documentos de termos e privacidade.
+- `components/PageShell.tsx` e `components/BottomDock.tsx`: navegação principal.
 
-Componentes principais:
-
-- `AuthScreen`
-- `PageShell`
-- `BottomDock`
-- `SlidingPillMenu`
-- `HomeScreen`
-- `NewsFeed`
-- `CalendarTab`
-- `InformativosTab`
-- `StoreBrowse`
-- `ProductCard`
-- `FavoritesScreen`
-- `CartScreen`
-- `SettingsScreen`
-- `Field`, `PasswordField`, `IconBtn`, `PlaceholderPage`
-
-A responsabilidade desejada na próxima evolução é separar essas áreas em
-pastas de componentes, hooks, serviços e tipos, sem alterar o visual existente.
-
-Estrutura recomendada:
+Esta prévia não se conecta à API. Integrações reais devem ser adicionadas
+somente quando os fluxos correspondentes forem implementados e validados.
 
 ```text
 frontend/src/
-  app/
   components/
   features/
     auth/
-    home/
+    legal/
+    news/
     store/
     settings/
   hooks/
-  services/
+  lib/
+  screens/
   types/
+  imports/
 ```
 
 ---
@@ -478,7 +463,6 @@ Assets locais:
 
 Assets externos atuais:
 
-- Logo Alcateia: `i.ibb.co`
 - Avatares e capas: Unsplash e `i.ibb.co`
 
 Recomendações:
@@ -498,7 +482,6 @@ Estado atual parcialmente preparado:
 - Alguns `alt` presentes.
 - Labels visuais em campos.
 - Navegação por elementos HTML nativos.
-- Bypass links podem ser gerados pela configuração do Vite.
 
 Melhorias necessárias:
 
@@ -529,7 +512,6 @@ Vite escuta em `0.0.0.0:8443`.
 
 ```powershell
 cd frontend
-$env:FIGMA_PUBLIC_URL="/app"
 pnpm build
 cd ..
 uvicorn app.main:app --reload
@@ -544,7 +526,7 @@ Depois acessar:
 ### Deploy no Render
 
 - Gerar `frontend/dist` antes da inicialização da API.
-- Configurar `FIGMA_PUBLIC_URL=/app` no processo de build.
+- O build Vite já usa o caminho público `/app/`; não requer variável adicional.
 - Montar assets somente quando `frontend/dist/assets` existir.
 - Iniciar uvicorn sem o header do servidor em produção com
   `--no-server-header`.
