@@ -6,11 +6,19 @@ export default function PasswordField({
   placeholder,
   show,
   onToggle,
+  value,
+  onChange,
+  autoComplete,
+  required,
 }: {
   label: string
   placeholder: string
   show: boolean
   onToggle: () => void
+  value?: string
+  onChange?: (value: string) => void
+  autoComplete?: string
+  required?: boolean
 }) {
   const [f, setF] = useState(false)
   return (
@@ -33,6 +41,10 @@ export default function PasswordField({
         <input
           type={show ? "text" : "password"}
           placeholder={placeholder}
+          value={value}
+          onChange={(event) => onChange?.(event.target.value)}
+          autoComplete={autoComplete}
+          required={required}
           onFocus={() => setF(true)}
           onBlur={() => setF(false)}
           style={{

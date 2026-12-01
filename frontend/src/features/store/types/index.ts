@@ -23,3 +23,21 @@ export interface FlyAnimation {
   key: number
 }
 export type AddToCart = (product: Product, source: HTMLElement) => void
+
+export type SellerProductStatus = "active" | "inactive"
+
+export interface SellerProduct {
+  id: number
+  name: string
+  brand: string
+  category: "Roupas" | "Calçados" | "Acessórios"
+  description: string
+  price: string
+  stock: number
+  status: SellerProductStatus
+  img: string
+  weight: string
+  height: string
+  width: string
+  length: string
+}

@@ -1,3 +1,4 @@
+import { useState } from "react"
 import Field from "@/features/auth/components/Field"
 import PasswordField from "@/features/auth/components/PasswordField"
 import WaveText from "@/features/auth/components/WaveText"
@@ -9,7 +10,15 @@ import TermsOfUseScreen from "@/screens/TermsOfUseScreen"
 import appLogo from "@/logo_branco.png"
 
 /* ─── AUTH ──────────────────────────────────────────────── */
-export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
+export default function AuthScreen({
+  onSuccess,
+  onAuthenticate,
+  notice,
+}: {
+  onSuccess?: () => void
+  onAuthenticate?: (email: string, password: string) => Promise<void>
+  notice?: string
+}) {
   const {
     tab,
     setTab,
@@ -23,8 +32,35 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
     openLegalDocument,
     closeLegalDocument,
   } = useAuthForm()
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [authError, setAuthError] = useState("")
+  const [authLoading, setAuthLoading] = useState(false)
+  const integratedLogin = Boolean(onAuthenticate)
   const activeIdx = tab === "login" ? 0 : 1
   const registrationBlocked = tab === "cadastro" && !acceptedTerms
+  const loginBlocked = integratedLogin && (!email.trim() || !password)
+
+  async function submitLogin() {
+    if (!onAuthenticate) {
+      onSuccess?.()
+      return
+    }
+
+    setAuthError("")
+    setAuthLoading(true)
+    try {
+      await onAuthenticate(email, password)
+    } catch (reason) {
+      setAuthError(
+        reason instanceof Error
+          ? reason.message
+          : "Não foi possível iniciar a sessão.",
+      )
+    } finally {
+      setAuthLoading(false)
+    }
+  }
 
   if (legalDocument === "terms") {
     return <TermsOfUseScreen onBack={closeLegalDocument} />
@@ -44,6 +80,16 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
         alignItems: "center",
         justifyContent: "center",
         overflowY: "auto",
+      }}
+      onKeyDown={(event) => {
+        if (
+          integratedLogin &&
+          event.key === "Enter" &&
+          event.target instanceof HTMLInputElement
+        ) {
+          event.preventDefault()
+          if (!loginBlocked && !authLoading) void submitLogin()
+        }
       }}
     >
       <div
@@ -99,8 +145,15 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
             margin: "-12px 0 20px",
           }}
         >
-          Prévia demonstrativa · dados fictícios e não persistentes
+          {integratedLogin
+            ? "Prévia administrativa · acesso restrito"
+            : "Prévia demonstrativa · dados fictícios e não persistentes"}
         </p>
+        {notice && (
+          <p className="preview-notice" role="status">
+            {notice}
+          </p>
+        )}
 
         {/* tab switcher */}
         <div
@@ -130,7 +183,10 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
           {(["login", "cadastro"] as AuthTab[]).map((t) => (
             <button
               key={t}
-              onClick={() => setTab(t)}
+              disabled={integratedLogin && t === "cadastro"}
+              onClick={() => {
+                if (!integratedLogin || t === "login") setTab(t)
+              }}
               style={{
                 flex: 1,
                 padding: "10px 0",
@@ -140,11 +196,15 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                 fontFamily: "'Outfit',sans-serif",
                 fontSize: 13.5,
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor:
+                  integratedLogin && t === "cadastro"
+                    ? "not-allowed"
+                    : "pointer",
                 position: "relative",
                 zIndex: 1,
                 color: tab === t ? "#0d0d0d" : "#555",
                 transition: "color 0.25s ease",
+                opacity: integratedLogin && t === "cadastro" ? 0.55 : 1,
               }}
             >
               {t === "login" ? "Login" : "Cadastrar"}
@@ -153,21 +213,33 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {tab === "cadastro" && (
+          {!integratedLogin && tab === "cadastro" && (
             <Field
               label="Nome completo"
               type="text"
               placeholder="Wharley Saraiva"
             />
           )}
-          <Field label="E-mail" type="email" placeholder="atq@exemplo.com" />
+          <Field
+            label="E-mail"
+            type="email"
+            placeholder="atq@exemplo.com"
+            value={integratedLogin ? email : undefined}
+            onChange={integratedLogin ? setEmail : undefined}
+            autoComplete={integratedLogin ? "username" : undefined}
+            required={integratedLogin}
+          />
           <PasswordField
             label="Senha"
             placeholder="••••••••"
             show={showPass}
             onToggle={togglePassword}
+            value={integratedLogin ? password : undefined}
+            onChange={integratedLogin ? setPassword : undefined}
+            autoComplete={integratedLogin ? "current-password" : undefined}
+            required={integratedLogin}
           />
-          {tab === "cadastro" && (
+          {!integratedLogin && tab === "cadastro" && (
             <PasswordField
               label="Confirmar senha"
               placeholder="••••••••"
@@ -176,7 +248,7 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
             />
           )}
 
-          {tab === "login" && (
+          {!integratedLogin && tab === "login" && (
             <div style={{ textAlign: "right", marginTop: -8 }}>
               <button
                 style={{
@@ -192,7 +264,7 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
               </button>
             </div>
           )}
-          {tab === "cadastro" && (
+          {!integratedLogin && tab === "cadastro" && (
             <label
               style={{
                 display: "flex",
@@ -254,11 +326,17 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
             </label>
           )}
 
+          {authError && (
+            <p className="preview-notice error" role="alert">
+              {authError}
+            </p>
+          )}
           <button
             onClick={() => {
-              if (!registrationBlocked) onSuccess()
+              if (registrationBlocked || authLoading) return
+              void submitLogin()
             }}
-            disabled={registrationBlocked}
+            disabled={registrationBlocked || loginBlocked || authLoading}
             style={{
               marginTop: 8,
               width: "100%",
@@ -270,21 +348,34 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
               fontFamily: "'Outfit',sans-serif",
               fontSize: 15,
               fontWeight: 700,
-              cursor: registrationBlocked ? "not-allowed" : "pointer",
-              opacity: registrationBlocked ? 0.45 : 1,
+              cursor:
+                registrationBlocked || loginBlocked || authLoading
+                  ? "not-allowed"
+                  : "pointer",
+              opacity:
+                registrationBlocked || loginBlocked || authLoading ? 0.45 : 1,
               transition: "opacity 0.15s ease",
             }}
             onMouseEnter={(e) => {
-              if (!registrationBlocked) e.currentTarget.style.opacity = "0.88"
+              if (!registrationBlocked && !loginBlocked && !authLoading)
+                e.currentTarget.style.opacity = "0.88"
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.opacity = registrationBlocked ? "0.45" : "1"
+              e.currentTarget.style.opacity =
+                registrationBlocked || loginBlocked || authLoading
+                  ? "0.45"
+                  : "1"
             }}
           >
-            {tab === "login" ? "Entrar" : "Criar conta"}
+            {authLoading
+              ? "Verificando..."
+              : tab === "login"
+                ? "Entrar"
+                : "Criar conta"}
           </button>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {!integratedLogin && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, height: 1, background: BORDER }} />
             <span
               style={{
@@ -296,9 +387,10 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
               OU
             </span>
             <div style={{ flex: 1, height: 1, background: BORDER }} />
-          </div>
+            </div>
+          )}
 
-          <button
+          {!integratedLogin && <button
             style={{
               width: "100%",
               padding: "13px 0",
@@ -338,7 +430,7 @@ export default function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
               />
             </svg>
             Continuar com Google
-          </button>
+          </button>}
         </div>
       </div>
     </div>

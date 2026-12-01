@@ -1,6 +1,11 @@
 import type { ReactElement, RefObject } from "react"
 import { ACCENT, PILL, SAFE_B } from "@/lib/theme"
-import type { NavTab, StorePage } from "@/types/navigation"
+import type {
+  NavTab,
+  SellerTab,
+  StoreMode,
+  StorePage,
+} from "@/types/navigation"
 
 interface NavigationItem {
   key: NavTab
@@ -18,15 +23,25 @@ export default function BottomDock({
   nav,
   setNav,
   setStorePage,
+  storeMode,
+  sellerTab,
+  setSellerTab,
   cartCount,
   cartIconRef,
 }: {
   nav: NavTab
   setNav: (n: NavTab) => void
   setStorePage: (p: StorePage) => void
+  storeMode: StoreMode
+  sellerTab: SellerTab
+  setSellerTab: (tab: SellerTab) => void
   cartCount: number
   cartIconRef: RefObject<HTMLDivElement | null>
 }) {
+  if (storeMode === "seller") {
+    return <SellerDock active={sellerTab} onSelect={setSellerTab} />
+  }
+
   const icons: Record<NavTab, ReactElement> = {
     store: (
       <svg
@@ -186,6 +201,137 @@ export default function BottomDock({
           )
         })}
       </div>
+    </div>
+  )
+}
+
+interface SellerNavigationItem {
+  key: SellerTab
+  label: string
+  icon: ReactElement
+}
+
+const SELLER_ITEMS: SellerNavigationItem[] = [
+  {
+    key: "summary",
+    label: "Resumo",
+    icon: <path d="M4 19V9m6 10V5m6 14v-7m4 7H2" />,
+  },
+  {
+    key: "products",
+    label: "Produtos",
+    icon: (
+      <>
+        <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+        <path d="M3 6h18M9 10a3 3 0 006 0" />
+      </>
+    ),
+  },
+  {
+    key: "orders",
+    label: "Pedidos",
+    icon: (
+      <>
+        <path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" />
+        <path d="M9 7h6M9 11h6" />
+      </>
+    ),
+  },
+  {
+    key: "profile",
+    label: "Perfil",
+    icon: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 22a8 8 0 0116 0" />
+      </>
+    ),
+  },
+]
+
+function SellerDock({
+  active,
+  onSelect,
+}: {
+  active: SellerTab
+  onSelect: (tab: SellerTab) => void
+}) {
+  const activeIdx = SELLER_ITEMS.findIndex((item) => item.key === active)
+  return (
+    <div
+      style={{
+        position: "fixed",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 200,
+        display: "flex",
+        justifyContent: "center",
+        padding: `8px 14px calc(${SAFE_B} + 20px)`,
+        pointerEvents: "none",
+      }}
+    >
+      <nav
+        style={{
+          width: "min(96%, 440px)",
+          position: "relative",
+          display: "flex",
+          padding: 5,
+          border: "1px solid #272747",
+          borderRadius: 28,
+          background: PILL,
+          boxShadow: "0 8px 40px rgba(0,0,0,.7)",
+          pointerEvents: "all",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 5,
+            bottom: 5,
+            left: `calc(5px + ${activeIdx} * (100% - 10px) / 4)`,
+            width: "calc((100% - 10px) / 4)",
+            borderRadius: 22,
+            background: "#7c3aed",
+            transition: "left .3s cubic-bezier(.4,0,.2,1)",
+          }}
+        />
+        {SELLER_ITEMS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => onSelect(item.key)}
+            style={{
+              flex: 1,
+              zIndex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 3,
+              padding: "9px 5px",
+              border: 0,
+              background: "transparent",
+              color: active === item.key ? "#fff" : "#61708a",
+              fontFamily: "'Outfit',sans-serif",
+              cursor: "pointer",
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {item.icon}
+            </svg>
+            <span style={{ fontSize: 10, fontWeight: 650 }}>{item.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }

@@ -7,8 +7,9 @@ separado para reembolsos de pagamentos tardios.
 
 > **Frontends:** `/app` continua servindo a prévia demonstrativa Alcateia. Uma
 > prévia administrativa separada e opcional está em `frontend/src/admin-preview`;
-> ela usa um BFF Node.js próprio, chama apenas rotas existentes da API e fica
-> desativada por padrão. Consulte [Prévia administrativa](#prévia-administrativa).
+> ela reutiliza a navegação visual do app, chama apenas rotas existentes da API
+> e fica desativada por padrão. Consulte
+> [Prévia administrativa](#prévia-administrativa).
 
 ## Índice
 
@@ -158,6 +159,12 @@ inesperadas `500`. Os detalhes do contrato validado estão no Swagger.
 | `GET /app`, `GET /app/{path}` | Público | Serve o SPA compilado; retorna `503` se `frontend/dist/index.html` não existir. |
 | `GET /robots.txt` | Público | Instruções de rastreamento; exclui endpoints, documentação e áreas do aplicativo. |
 | `GET /sitemap.xml` | Público | Sitemap de páginas públicas; não lista endpoints de API nem `/app`. |
+
+O app e a prévia administrativa fazem uma chamada imediata a `/api/health` e
+repetem a verificação a cada cinco minutos enquanto a página estiver aberta.
+Na prévia administrativa, o BFF encaminha esse health check à API e devolve
+somente um status genérico; a rota também permanece desativada quando
+`ADMIN_PREVIEW_ENABLED` está falso.
 
 Os handlers globais preservam respostas JSON para clientes HTTP e renderizam
 HTML para páginas de navegador. `404`, `401`, `403`, `422` e `500` usam os
@@ -371,7 +378,13 @@ autorização.
 ### Prévia administrativa
 
 O BFF independente em `frontend/server/` protege `/admin-preview`, os assets e
-as chamadas `/admin-preview-api/*`. Ele autentica pelo endpoint existente
+as chamadas `/admin-preview-api/*`. A interface reutiliza o dock e a identidade
+visual do `/app`: Início abre o feed de posts, Loja abre marketplace/carrinho/
+checkout e Configurações oferece pedidos, perfil e segurança da conta. Em Loja,
+o modo Minha loja lista, cadastra, edita, desativa e reativa produtos pela API,
+além de exibir pedidos e perfil suportados por ela; não simula métricas de venda
+ou configurações comerciais ausentes no backend. Ele
+autentica pelo endpoint existente
 `/auth/login`, valida novamente o perfil por `/profile/me` em cada requisição e
 permite apenas contas com role `3` ou `"admin"`. Tokens ficam numa sessão
 criptografada em cookie `HttpOnly`; não são entregues ao JavaScript. O preview

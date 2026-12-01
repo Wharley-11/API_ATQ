@@ -5,10 +5,18 @@ export default function Field({
   label,
   type,
   placeholder,
+  value,
+  onChange,
+  autoComplete,
+  required,
 }: {
   label: string
   type: string
   placeholder: string
+  value?: string
+  onChange?: (value: string) => void
+  autoComplete?: string
+  required?: boolean
 }) {
   const [f, setF] = useState(false)
   return (
@@ -30,6 +38,10 @@ export default function Field({
       <input
         type={type}
         placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange?.(event.target.value)}
+        autoComplete={autoComplete}
+        required={required}
         onFocus={() => setF(true)}
         onBlur={() => setF(false)}
         style={{

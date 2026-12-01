@@ -13,11 +13,13 @@ export default function StoreScreen({
   toggleLike,
   addToCart,
   setStorePage,
+  onSwitchToSeller,
 }: {
   liked: Set<number>
   toggleLike: (id: number) => void
   addToCart: AddToCart
   setStorePage: (p: StorePage) => void
+  onSwitchToSeller: () => void
 }) {
   const {
     category: cat,
@@ -72,6 +74,24 @@ export default function StoreScreen({
             </p>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={onSwitchToSeller}
+              style={{
+                height: 40,
+                padding: "0 14px",
+                borderRadius: 12,
+                border: `1px solid ${BORDER}`,
+                background: "#fff",
+                color: BG,
+                fontFamily: "'Outfit',sans-serif",
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Vender
+            </button>
             <IconButton onClick={() => setStorePage("favorites")}>
               <svg
                 width="18"

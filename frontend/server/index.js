@@ -129,11 +129,11 @@ function baseSecurityHeaders() {
     "Content-Security-Policy":
       "default-src 'self'; " +
       "script-src 'self' https://sdk.mercadopago.com https://*.mercadopago.com https://*.mlstatic.com; " +
-      "style-src 'self' 'unsafe-inline' https://*.mercadopago.com https://*.mlstatic.com; " +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mercadopago.com https://*.mlstatic.com; " +
       "img-src 'self' data: https:; " +
       "media-src 'self' https://*.mercadopago.com; " +
       "connect-src 'self' https://*.mercadopago.com https://*.mlstatic.com; " +
-      "font-src 'self' data: https://*.mercadopago.com https://*.mlstatic.com; " +
+      "font-src 'self' data: https://fonts.gstatic.com https://*.mercadopago.com https://*.mlstatic.com; " +
       "frame-src https://*.mercadopago.com https://*.mercadolibre.com; " +
       "object-src 'none'; " +
       "base-uri 'self'; " +
@@ -273,6 +273,36 @@ async function readApiJson(response) {
   } catch {
     return null
   }
+}
+
+async function proxyHealth(response, config, fetchImpl) {
+  let upstream
+
+  try {
+    upstream = await fetchImpl(new URL("/api/health", config.apiBaseUrl), {
+      method: "GET",
+
+      headers: { Accept: "application/json" },
+
+      redirect: "manual",
+
+      signal: AbortSignal.timeout(10000),
+    })
+  } catch {
+    sendError(response, 503)
+
+    return
+  }
+
+  const health = upstream.ok ? await readApiJson(upstream) : null
+
+  if (health?.status !== "ok") {
+    sendError(response, 503)
+
+    return
+  }
+
+  sendJson(response, 200, { status: "ok" })
 }
 
 function profileForBrowser(profile) {
@@ -556,6 +586,18 @@ async function handlePreviewRequest(request, response, config, fetchImpl) {
   const requestUrl = new URL(request.url, "http://preview.local")
 
   const pathname = requestUrl.pathname
+
+  if (pathname === "/api/health") {
+    if (request.method !== "GET") {
+      sendError(response, 404)
+
+      return
+    }
+
+    await proxyHealth(response, config, fetchImpl)
+
+    return
+  }
 
   if (pathname === "/admin-preview-session/login") {
     await createLoginSession(request, response, config, fetchImpl)

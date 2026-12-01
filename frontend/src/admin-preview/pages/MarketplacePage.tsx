@@ -25,36 +25,16 @@ const money = (value: string | number) =>
     currency: "BRL",
   }).format(Number(value))
 
-const EMPTY_PRODUCT_FORM = {
-  name: "",
-
-  brand: "",
-
-  description: "",
-
-  price: "",
-
-  stock: "0",
-
-  badge: "",
-
-  image_url: "",
-
-  weight_kg: "0.5",
-
-  height_cm: "10",
-
-  width_cm: "20",
-
-  length_cm: "30",
-}
-
-export default function MarketplacePage() {
+export default function MarketplacePage({
+  onCartCountChange,
+  onSwitchToSeller,
+}: {
+  onCartCountChange?: (count: number) => void
+  onSwitchToSeller: () => void
+}) {
   const [products, setProducts] = useState<Product[]>([])
 
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-
-  const [sellerProducts, setSellerProducts] = useState<Product[]>([])
 
   const [cart, setCart] = useState<Cart>({ items: [], subtotal: 0 })
 
@@ -77,8 +57,6 @@ export default function MarketplacePage() {
   const [mercadoPagoPublicKey, setMercadoPagoPublicKey] =
     useState<string | null>(null)
 
-  const [productForm, setProductForm] = useState(EMPTY_PRODUCT_FORM)
-
   const [notice, setNotice] = useState("")
 
   const [error, setError] = useState("")
@@ -89,13 +67,7 @@ export default function MarketplacePage() {
     setError("")
 
     try {
-      const [catalog, currentCart, sellerCatalog] = await Promise.all([
-        getProducts(),
-
-        getCart(),
-
-        apiRequest<Product[]>("/seller/products"),
-      ])
+      const [catalog, currentCart] = await Promise.all([getProducts(), getCart()])
 
       setProducts(catalog.items)
 
@@ -103,7 +75,6 @@ export default function MarketplacePage() {
 
       setCart(currentCart)
 
-      setSellerProducts(sellerCatalog)
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -116,6 +87,12 @@ export default function MarketplacePage() {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  useEffect(() => {
+    onCartCountChange?.(
+      cart.items.reduce((count, item) => count + item.quantity, 0),
+    )
+  }, [cart, onCartCountChange])
 
   useEffect(() => {
     let active = true
@@ -403,91 +380,24 @@ export default function MarketplacePage() {
     setError("Não foi possível carregar ou validar o formulário de cartão.")
   }, [])
 
-  async function createSellerProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    await runAction(async () => {
-      await apiRequest("/seller/products", {
-        method: "POST",
-
-        body: JSON.stringify({
-          ...productForm,
-
-          price: Number(productForm.price),
-
-          stock: Number(productForm.stock),
-
-          weight_kg: Number(productForm.weight_kg),
-
-          height_cm: Number(productForm.height_cm),
-
-          width_cm: Number(productForm.width_cm),
-
-          length_cm: Number(productForm.length_cm),
-
-          brand: productForm.brand || null,
-
-          description: productForm.description || null,
-
-          badge: productForm.badge || null,
-
-          image_url: productForm.image_url || null,
-        }),
-      })
-
-      setProductForm(EMPTY_PRODUCT_FORM)
-
-      setSellerProducts(await apiRequest<Product[]>("/seller/products"))
-
-      setProducts((await getProducts()).items)
-    }, "Produto criado.")
-  }
-
-  async function deactivateProduct(productId: string) {
-    await runAction(async () => {
-      await apiRequest(`/seller/products/${encodeURIComponent(productId)}`, {
-        method: "DELETE",
-      })
-
-      setSellerProducts(await apiRequest<Product[]>("/seller/products"))
-
-      setProducts((await getProducts()).items)
-    }, "Produto desativado.")
-  }
-
-  async function editSellerProduct(product: Product) {
-    const name = window.prompt("Nome do produto", product.name)
-    if (name === null) return
-    const priceValue = window.prompt("Preço (BRL)", String(product.price))
-    if (priceValue === null) return
-    const stockValue = window.prompt("Estoque", String(product.stock))
-    if (stockValue === null) return
-    const price = Number(priceValue)
-    const stock = Number(stockValue)
-    if (!name.trim() || !Number.isFinite(price) || price <= 0 ||
-      !Number.isInteger(stock) || stock < 0
-    ) {
-      setError("Informe nome, preço e estoque válidos.")
-      return
-    }
-
-    await runAction(async () => {
-      await apiRequest(`/seller/product/${encodeURIComponent(product.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ name: name.trim(), price, stock }),
-      })
-      setSellerProducts(await apiRequest<Product[]>("/seller/products"))
-      setProducts((await getProducts()).items)
-    }, "Produto atualizado.")
-  }
-
   return (
     <section className="preview-stack">
       <div className="preview-panel">
-        <h2>Marketplace</h2>
-        <p className="muted">
-          Catálogo, carrinho, frete, cupons e checkout são carregados da API.
-        </p>
+        <div className="admin-marketplace-heading">
+          <div>
+            <h2>Marketplace</h2>
+            <p className="muted">
+              Catálogo, carrinho, frete, cupons e checkout são carregados da API.
+            </p>
+          </div>
+          <button
+            className="button-secondary"
+            onClick={onSwitchToSeller}
+            type="button"
+          >
+            Minha loja
+          </button>
+        </div>
         {error && <p className="preview-notice error">{error}</p>}
         {notice && <p className="preview-notice">{notice}</p>}
         <div className="preview-grid">
@@ -762,119 +672,6 @@ export default function MarketplacePage() {
         )}
       </div>
 
-      <div className="preview-panel">
-        <h2>Catálogo do vendedor</h2>
-        <p className="muted">
-          Cadastro e desativação usam as rotas de vendedor já existentes.
-        </p>
-        <form className="preview-form" onSubmit={createSellerProduct}>
-          <label>
-            Nome
-            <input
-              onChange={(event) =>
-                setProductForm((current) => ({
-                  ...current,
-                  name: event.target.value,
-                }))
-              }
-              required
-              value={productForm.name}
-            />
-          </label>
-          <label>
-            Marca
-            <input
-              onChange={(event) =>
-                setProductForm((current) => ({
-                  ...current,
-                  brand: event.target.value,
-                }))
-              }
-              value={productForm.brand}
-            />
-          </label>
-          <label>
-            Descrição
-            <textarea
-              onChange={(event) =>
-                setProductForm((current) => ({
-                  ...current,
-
-                  description: event.target.value,
-                }))
-              }
-              value={productForm.description}
-            />
-          </label>
-          <div className="preview-grid">
-            {([
-              "price",
-              "stock",
-              "weight_kg",
-              "height_cm",
-              "width_cm",
-              "length_cm",
-            ] as const)
-
-              .map((field) => (
-                <label key={field}>
-                  {field.replace(/_/g, " ")}
-                  <input
-                    min={
-                      field === "price" ||
-                      field.endsWith("_kg") ||
-                      field.endsWith("_cm")
-                        ? "0.01"
-                        : "0"
-                    }
-                    onChange={(event) =>
-                      setProductForm((current) => ({
-                        ...current,
-
-                        [field]: event.target.value,
-                      }))
-                    }
-                    required
-                    step={field === "stock" ? "1" : "0.01"}
-                    type="number"
-                    value={productForm[field]}
-                  />
-                </label>
-              ))}
-          </div>
-          <button className="button-primary" disabled={busy} type="submit">
-            Criar produto
-          </button>
-        </form>
-        <div className="preview-stack" style={{ marginTop: 20 }}>
-          {sellerProducts.map((product) => (
-            <div className="preview-row" key={product.id}>
-              <span>
-                <strong>{product.name}</strong>
-                <span className="muted"> · {money(product.price)}</span>
-              </span>
-              <div className="preview-actions">
-                <button
-                  className="button-secondary"
-                  disabled={busy || !product.active}
-                  onClick={() => void editSellerProduct(product)}
-                  type="button"
-                >
-                  Editar
-                </button>
-                <button
-                  className="button-danger"
-                  disabled={busy || !product.active}
-                  onClick={() => void deactivateProduct(product.id)}
-                  type="button"
-                >
-                  Desativar
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </section>
   )
 }

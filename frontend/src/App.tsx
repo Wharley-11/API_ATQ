@@ -27,6 +27,10 @@ export default function App() {
               nav={app.navigation}
               storePage={app.storePage}
               setStorePage={app.setStorePage}
+              storeMode={app.storeMode}
+              switchStoreMode={app.switchStoreMode}
+              sellerTab={app.sellerTab}
+              setSellerTab={app.setSellerTab}
               liked={app.liked}
               toggleLike={app.toggleLike}
               cart={app.cart}
@@ -40,6 +44,9 @@ export default function App() {
             nav={app.navigation}
             setNav={app.setNavigation}
             setStorePage={app.setStorePage}
+            storeMode={app.storeMode}
+            sellerTab={app.sellerTab}
+            setSellerTab={app.setSellerTab}
             cartCount={app.cartCount}
             cartIconRef={app.cartIconRef}
           />

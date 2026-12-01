@@ -90,6 +90,10 @@ function apiStub(role = 3, calls = []) {
       })
     }
 
+    if (url.pathname === "/seller/products") {
+      return response([])
+    }
+
     return response({ detail: "Not found" }, 404)
   }
 }
@@ -113,6 +117,40 @@ test("disabled preview routes return 404", async () => {
   const result = await fetch(`${baseUrl}/admin-preview`)
 
   assert.equal(result.status, 404)
+
+  const health = await fetch(`${baseUrl}/api/health`)
+
+  assert.equal(health.status, 404)
+})
+
+test("health check is public and proxies only a generic healthy status", async () => {
+  const calls = []
+  const fetchImpl = async (input, init = {}) => {
+    const url = new URL(input)
+    calls.push({ path: url.pathname, method: init.method })
+    return response({
+      status: "ok",
+      service: "private-service-name",
+      debug: true,
+    })
+  }
+  const baseUrl = await startServer({ fetchImpl })
+
+  const result = await fetch(`${baseUrl}/api/health`)
+
+  assert.equal(result.status, 200)
+  assert.deepEqual(await result.json(), { status: "ok" })
+  assert.deepEqual(calls, [{ path: "/api/health", method: "GET" }])
+})
+
+test("health check reports upstream failures without exposing details", async () => {
+  const fetchImpl = async () => response({ detail: "internal failure" }, 500)
+  const baseUrl = await startServer({ fetchImpl })
+
+  const result = await fetch(`${baseUrl}/api/health`)
+
+  assert.equal(result.status, 503)
+  assert.doesNotMatch(await result.text(), /internal failure/)
 })
 
 test("preview API returns 401 without a session", async () => {
@@ -152,6 +190,23 @@ test("admin can use allowed routes without exposing upstream tokens", async () =
   )
 
   assert.match(result.headers.get("cache-control") ?? "", /no-store/)
+})
+
+test("admin can load seller products through the authenticated API proxy", async () => {
+  const calls = []
+  const baseUrl = await startServer({ fetchImpl: apiStub(3, calls) })
+
+  const result = await fetch(`${baseUrl}/admin-preview-api/seller/products`, {
+    headers: { Cookie: sessionCookie() },
+  })
+
+  assert.equal(result.status, 200)
+  assert.deepEqual(await result.json(), [])
+  assert.ok(
+    calls.some(
+      ({ path, method }) => path === "/seller/products" && method === "GET",
+    ),
+  )
 })
 
 test("admin login stores tokens only in the HttpOnly cookie", async () => {
