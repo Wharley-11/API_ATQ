@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, status, Depends, HTTPException, File, UploadFile, Query, Form
+from fastapi import APIRouter, status, Depends, HTTPException, File, UploadFile, Query, Form
 from typing import List, Optional
 import logging
 import json
@@ -13,8 +13,6 @@ from app.utils.security import AuthenticatedUser
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-app = FastAPI()
 
 router = APIRouter(prefix="/api-sheets", tags=["Sheets-Fuctions"])
 
